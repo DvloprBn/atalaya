@@ -5,7 +5,7 @@
 //
 // Ojo: las rutas de acceso tienen topes por IP (registro 5 y recuperar 3 cada 15 min).
 // Esta suite cabe en ellos UNA vez cada 15 minutos; para repetir antes: docker compose restart api.
-import { Browser, tokenFrom, uniqueEmail, waitForMail } from './helpers.js';
+import { BASE_URL, Browser, tokenFrom, uniqueEmail, waitForMail } from './helpers.js';
 
 const PASSWORD = 'una frase larga de prueba';
 const NEW_PASSWORD = 'otra frase distinta y larga';
@@ -28,6 +28,21 @@ describe('v0.2 · acceso (sistema vivo)', () => {
     const token = tokenFrom(await waitForMail(email, 'Confirma tu correo'));
     expect((await new Browser().post('/api/auth/verify-email', { token })).status).toBe(200);
     expect((await new Browser().post('/api/auth/verify-email', { token })).status).toBe(400);
+  });
+
+  it('v1.1 · las dos cookies son __Host- (sin Domain, Path=/): un subdominio no puede plantar su propio refresh', async () => {
+    const res = await fetch(`${BASE_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+      body: JSON.stringify({ email: 'usuario@example.com', password: 'TestOnly123!' }), // la de la semilla, sin 2FA
+    });
+    expect(res.status).toBe(200);
+    const lines = res.headers.getSetCookie();
+    expect(lines.map((l) => l.split('=')[0]).sort()).toEqual(['__Host-atalaya_access', '__Host-atalaya_refresh']);
+    for (const line of lines) {
+      expect(line).toMatch(/; Path=\/(;|$)/);
+      expect(line).not.toMatch(/; Domain=/i);
+    }
   });
 
   it('un campo extra como "role" se rechaza (asignación masiva, OWASP API3)', async () => {
@@ -90,6 +105,18 @@ describe('v0.2 · acceso (sistema vivo)', () => {
     const evilOrigin = await new Browser().post('/api/auth/logout', undefined, { origin: 'https://evil.example' });
     expect(crossSite.status).toBe(403);
     expect(evilOrigin.status).toBe(403);
+  });
+
+  it('v1.1 · una página ajena NO gasta el cupo por IP de quien la visita (el origen se revisa antes que el tope)', async () => {
+    const limit = 10 * Number(process.env.THROTTLE_SCALE ?? 15); // verify-email: 10 por minuto, escalado como el compose
+    const visitor = new Browser();
+    for (let i = 0; i <= limit; i++) {
+      const res = await visitor.post('/api/auth/verify-email', { token: 'x'.repeat(43) }, { 'sec-fetch-site': 'cross-site' });
+      expect(res.status).toBe(403);
+    }
+    // Ahora el visitante usa el sitio de verdad: su cupo sigue intacto (antes, 429 durante un minuto u hora).
+    const own = await visitor.post('/api/auth/verify-email', { token: 'x'.repeat(43) }, { 'sec-fetch-site': 'same-origin' });
+    expect(own.status).not.toBe(429);
   });
 
   it('el byte nulo se rechaza con 400, no revienta la base con 500', async () => {

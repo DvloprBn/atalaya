@@ -1,0 +1,12 @@
+# v1.1 · El modo invitado en LOCAL, para probarlo (se combina con docker-compose.yml):
+#   docker compose -f docker-compose.yml -f docker-compose.invitado.yml up -d api && (cd api && npm run test:e2e -- invitado)
+# Para volver al modo normal: docker compose up -d api (sin este archivo).
+#
+# La vida de un invitado baja de 2 h a 120 s y el tope de vivos de 30 a 3, para recorrer el vencimiento, el barrido y
+# «lleno» en minutos. En producción la API exige 2 h y no arranca con otra cifra (api/src/config/guest-env.ts).
+services:
+  api:
+    environment:
+      GUEST_MODE: "true"
+      GUEST_ACCOUNT_TTL_S: "120"
+      GUEST_MAX_LIVE: "3"

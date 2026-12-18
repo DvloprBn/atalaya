@@ -69,7 +69,8 @@ describe.skipIf(!demo.enabled)('v1.0 · demo de 24 h (sistema vivo)', () => {
 
   it('/api/demo anuncia los límites (y nada de cuántas cuentas hay)', () => {
     expect(demo.limits).toEqual({ files: 10, megabytes: 5, rows: 50_000, uploadsPerDay: 30, analysesPerDay: 20 });
-    expect(Object.keys(demo).sort()).toEqual(['accountHours', 'enabled', 'limits']);
+    expect(Object.keys(demo).sort()).toEqual(['accountHours', 'enabled', 'guest', 'limits']);
+    expect(demo.guest.enabled).toBe(false); // v1.1: nunca junto con la demo
   });
 
   it('la cuenta nace con su fecha de borrado (la del aviso): alta + la vida de la demo', async () => {

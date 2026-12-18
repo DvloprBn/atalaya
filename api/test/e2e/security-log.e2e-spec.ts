@@ -163,6 +163,21 @@ describe('v0.7 · recolector de reportes CSP (público, sin sesión)', () => {
     for (const junk of ['null', '"texto"', '42', 'no es json']) expect((await send(junk)).status, junk).toBe(400);
   });
 
+  // Al final del bloque: gasta el tope del minuto de esta IP.
+  it('v1.1 · variar el host no esquiva el tope: hay un máximo de renglones por minuto y origen', async () => {
+    const before = (await admin.get('/api/admin/security/events?type=csp_violation')).body.total;
+    const run = Math.random().toString(36).slice(2, 8);
+    const scale = Number(process.env.THROTTLE_SCALE ?? 15); // el del compose de desarrollo y del CI
+    const sent = 5 * scale + 5;
+    for (let i = 0; i < sent; i++) {
+      const body = JSON.stringify({ 'csp-report': { 'effective-directive': 'img-src', 'blocked-uri': `https://h${i}-${run}.example/` } });
+      expect((await send(body)).status).toBe(204);
+    }
+    const written = (await admin.get('/api/admin/security/events?type=csp_violation')).body.total - before;
+    expect(written).toBeGreaterThan(0);
+    expect(written).toBeLessThanOrEqual(5 * scale);
+  });
+
   it('un cuerpo gigante se corta con 413 antes de procesarse (límite de 16 KB, API4)', async () => {
     const huge = JSON.stringify({ 'csp-report': { 'effective-directive': 'x', 'blocked-uri': 'a'.repeat(40_000) } });
     expect((await send(huge)).status).toBe(413);

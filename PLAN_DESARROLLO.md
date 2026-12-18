@@ -66,6 +66,7 @@ Cada fase tiene su rama `fase/v0.x-…`, un PR revisado y una etiqueta al fusion
 | `v0.11` | CFDI XML | XXE (defusedxml) |
 | `v0.12` | PDF | Tiempo límite, PDF hostil |
 | `v1.0` | Demo de 24 h, datos de ejemplo, compose de producción, CSP en bloqueo, escaneo ZAP completo | OWASP Top 10 + API Top 10 completo |
+| `v1.1` | Modo invitado del demo público (un clic, sin registro ni correo, datos de ejemplo, 2 h) y relecturas que no se pisan (P-3) | API4 (topes de entrada y de análisis), API5 (lo que el invitado no puede, en la API y en la base), correo a direcciones inventadas; revisión de seguridad y ZAP antes de publicar |
 
 ## 6. Demo (v1.0)
 

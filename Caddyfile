@@ -13,6 +13,8 @@
 		X-Frame-Options "DENY"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		Cross-Origin-Opener-Policy "same-origin"
+		# v1.1 · Fuera de los buscadores TODO, no solo el HTML (el <meta> de layout.tsx no cubre /ejemplos/*.csv ni los PDF).
+		X-Robots-Tag "noindex, nofollow"
 		# La Content-Security-Policy ya NO se pone aquí (S-2): la genera web/src/proxy.ts con un nonce distinto por petición,
 		# algo que una cabecera fija de Caddy no puede hacer. Caddy conserva el resto de cabeceras de seguridad.
 		-Server

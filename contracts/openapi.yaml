@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: Atalaya API
-  version: 1.0.0
+  version: 1.1.0
   license:
     name: MIT
     identifier: MIT
@@ -36,10 +36,11 @@ paths:
   /demo:
     get:
       operationId: getDemo
-      summary: ¿Es esto la demo de 24 h? Y sus límites (v1.0)
+      summary: ¿Es esto la demo de 24 h o el modo invitado? Y sus límites (v1.0, v1.1)
       description: >
-        Público: el registro y la subida lo necesitan antes de tener cuenta. Sin demo, `enabled` es false y `limits` null.
-        Nunca dice cuántas cuentas hay ni cuánto falta para llenar el tope global.
+        Público: el registro, la entrada y la subida lo necesitan antes de tener cuenta. Sin demo, `enabled` es false y
+        `limits` null; sin modo invitado, `guest.enabled` es false. Nunca dice cuántas cuentas o invitados hay ni cuánto
+        falta para llenar un tope.
       security: []
       responses:
         "200":
@@ -56,7 +57,7 @@ paths:
       description: |
         Misma respuesta exista o no la cuenta. La cuenta NO se crea aquí: nace al abrir el enlace.
         Tope: 5 por IP cada 15 min. En la demo (v1.0), 503 si el tope global de cuentas de prueba está lleno
-        (no dice nada de ninguna cuenta).
+        (no dice nada de ninguna cuenta). En el modo invitado (v1.1) el registro público está cerrado: 404.
       security: []
       requestBody: { $ref: "#/components/requestBodies/Register" }
       responses:
@@ -70,12 +71,14 @@ paths:
       summary: Abre el enlace de registro y crea la cuenta (un solo uso)
       description: >
         En la demo (v1.0) la cuenta nace con su fecha de borrado (`expiresAt`, 24 h). Si el tope global de cuentas de
-        prueba está lleno, 503 y el enlace NO se gasta: sirve para reintentar mientras no venza.
+        prueba está lleno, 503 y el enlace NO se gasta: sirve para reintentar mientras no venza. En el modo invitado
+        (v1.1), 404 (registro cerrado).
       security: []
       requestBody: { $ref: "#/components/requestBodies/Token" }
       responses:
         "200": { $ref: "#/components/responses/Message" }
         "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /auth/login:
     post:
@@ -94,12 +97,34 @@ paths:
             Sesión iniciada (`user`, con cookies) o, si la cuenta tiene 2FA, un reto de un solo uso
             (`twoFactorRequired` + `challenge`) y NINGUNA cookie: la sesión nace en `/auth/2fa/verify`.
           headers:
-            Set-Cookie: { description: "Solo sin 2FA: __Host-atalaya_access y __Secure-atalaya_refresh (httpOnly, Secure, SameSite=Strict)", schema: { type: string } }
+            Set-Cookie: { description: "Solo sin 2FA: __Host-atalaya_access y __Host-atalaya_refresh (httpOnly, Secure, SameSite=Strict)", schema: { type: string } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LoginResponse" }
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/guest:
+    post:
+      operationId: enterAsGuest
+      summary: Entra como invitado, sin registro (v1.1)
+      description: |
+        Solo con el modo invitado encendido (sin él: 404). Sin cuerpo. Crea una cuenta de invitado que vive 2 horas,
+        sin contraseña ni correo real, con 4 archivos de ejemplo ya en cola para el worker, e inicia su sesión
+        (las mismas cookies que el login). Un invitado no puede subir archivos ni activar el 2FA; puede hacer hasta
+        6 análisis. Topes: 3 entradas por IP cada hora (429), y 30 invitados vivos o 60 nuevos por hora en total
+        (503, con un mensaje que no dice cuántos hay).
+      security: []
+      responses:
+        "201":
+          description: Sesión de invitado iniciada
+          headers:
+            Set-Cookie: { description: "__Host-atalaya_access y __Host-atalaya_refresh (httpOnly, Secure, SameSite=Strict)", schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginSuccess" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /auth/refresh:
     post:
       operationId: refresh
@@ -113,6 +138,7 @@ paths:
     post:
       operationId: logout
       summary: Cierra la sesión (el acceso deja de servir al instante)
+      description: Si la sesión es de un invitado (v1.1), su cuenta vence en ese momento y el barrido la borra con todo lo suyo.
       security: []
       responses:
         "204": { description: Sesión cerrada y cookies borradas }
@@ -172,7 +198,7 @@ paths:
       summary: Empieza a activar el 2FA (pide la contraseña); devuelve el secreto y el QR
       description: |
         Re-autentica con la contraseña: una sesión robada no puede enlazar el autenticador del atacante.
-        409 también si la cuenta entra solo con Google y todavía no tiene contraseña.
+        409 también si la cuenta entra solo con Google y todavía no tiene contraseña. 403 si es de invitado (v1.1).
         El 2FA no queda activo hasta confirmarlo con un código en `/auth/2fa/enable`.
       requestBody:
         required: true
@@ -534,7 +560,7 @@ paths:
       description: >
         multipart/form-data con UN campo `file` y, en la demo (v1.0), la casilla `noRealData=true` («Confirmo que no
         contiene datos reales de personas»), obligatoria (400 sin ella). En la demo, además, 30 subidas por cuenta cada
-        24 h (429; borrar un archivo no devuelve el cupo). Revisión en dos tiempos. **En la API, antes de guardar nada:**
+        24 h (429; borrar un archivo no devuelve el cupo). Un invitado (v1.1) no sube: 403. Revisión en dos tiempos. **En la API, antes de guardar nada:**
         tamaño máximo 5 MB (413), tipo por la FIRMA de los primeros bytes y no por la extensión ni el Content-Type
         (415 si no es CSV, XLSX, XML, ZIP ni PDF, o si la firma no coincide con la extensión), nombre de archivo ignorado como ruta
         (se guarda con un nombre generado), y máximo 10 archivos por cuenta (409). Los `.xlsm`, `.xlsb`, `.xls` y
@@ -558,6 +584,7 @@ paths:
               schema: { $ref: "#/components/schemas/Upload" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "413": { $ref: "#/components/responses/Error" }
         "415": { $ref: "#/components/responses/Error" }
@@ -629,6 +656,7 @@ paths:
         el análisis queda en `awaiting_mapping` hasta que la persona confirme las columnas con `putAnalysisMapping`.
         404 si el archivo no existe O es de otra cuenta; 409 si el archivo no está `accepted` o si ya hay
         10 análisis en la cuenta. En la demo (v1.0), 20 análisis por cuenta cada 24 h (429; borrar uno no devuelve el cupo).
+        Un invitado (v1.1), 6 en total, y entre todos los invitados 200 al día (429; borrar uno no devuelve el cupo).
       requestBody:
         required: true
         content:
@@ -861,7 +889,7 @@ components:
     PublicUser:
       type: object
       additionalProperties: false
-      required: [id, email, role, expiresAt]
+      required: [id, email, role, expiresAt, isGuest]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
@@ -870,12 +898,22 @@ components:
           type: [string, "null"]
           format: date-time
           description: v1.0 · Demo — cuándo se borra la cuenta con todo lo suyo. null = cuenta permanente.
+        isGuest: { type: boolean, description: "v1.1 · Cuenta de invitado: sin subidas, sin 2FA, sin correo; se borra en `expiresAt`." }
     DemoInfo:
       type: object
       additionalProperties: false
-      required: [enabled, accountHours, limits]
+      required: [enabled, accountHours, limits, guest]
       properties:
         enabled: { type: boolean }
+        guest:
+          type: object
+          additionalProperties: false
+          required: [enabled, accountHours, analyses]
+          description: "v1.1 · El modo invitado: si está encendido, el registro público está cerrado."
+          properties:
+            enabled: { type: boolean }
+            accountHours: { type: number, minimum: 0, maximum: 2, description: "Vida de un invitado (0 sin modo invitado)" }
+            analyses: { type: integer, minimum: 0, description: "Análisis que puede empezar un invitado (0 sin modo invitado)" }
         accountHours: { type: number, minimum: 0, maximum: 24, description: "Vida de una cuenta de prueba (0 sin demo)" }
         limits:
           oneOf:
@@ -1001,12 +1039,13 @@ components:
     AdminUser:
       type: object
       additionalProperties: false
-      required: [id, email, role, status, createdAt, twoFactor, twoFactorResetAt]
+      required: [id, email, role, status, isGuest, createdAt, twoFactor, twoFactorResetAt]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
         role: { $ref: "#/components/schemas/Role" }
         status: { type: string, enum: [active, invited, disabled] }
+        isGuest: { type: boolean, description: "v1.1 · Invitado: se puede desactivar, pero no cambiarle el rol (409)." }
         createdAt: { type: string, format: date-time }
         twoFactor:
           type: string

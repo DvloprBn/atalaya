@@ -23,7 +23,7 @@ check "una ruta de la API que no existe responde 404, no 500" \
 echo "Cabeceras de seguridad (las pone Caddy en todas las respuestas)"
 for path in / /api/health; do
   headers=$(curl -sSI "$BASE$path")
-  for h in 'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy:' 'permissions-policy:'; do
+  for h in 'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy:' 'permissions-policy:' 'x-robots-tag: noindex'; do
     check "$path lleva '$h'" "grep -qi \"^$h\" <<<\"\$headers\""
   done
   check "$path no anuncia el servidor (Server / X-Powered-By)" \

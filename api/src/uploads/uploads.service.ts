@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -50,6 +51,8 @@ export class UploadsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(user: AuthUser, file: Express.Multer.File | undefined, noRealData = false) {
+    // v1.1 · Un invitado solo trabaja con los datos de ejemplo: subir es justo lo que el modo invitado no abre.
+    if (user.isGuest) throw new ForbiddenException('Como invitado trabajas con los datos de ejemplo: subir archivos no está disponible.');
     if (!file) throw new BadRequestException('Falta el archivo (campo «file»)');
     if (file.size === 0) throw new BadRequestException('El archivo está vacío');
     // v1.0 · En la demo, la casilla es obligatoria y la exige la API (la pantalla sola se salta con curl).

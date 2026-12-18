@@ -156,11 +156,11 @@ La migración (`prisma/migrations/…_auth/migration.sql`) termina con **SQL esc
 |---|---|---|
 | Qué es | JWT firmado (HS256) | 43 caracteres al azar (opaco) |
 | Dura | 10 minutos | Hasta que se use (una vez); la sesión, 7 días |
-| Viaja | En cada petición a `/api` | Solo a `/api/auth` |
-| Cookie | `__Host-atalaya_access` | `__Secure-atalaya_refresh` |
+| Viaja | En cada petición a `/api` | A todo el sitio (hasta v1.0, solo a `/api/auth`: ver v1.1, M-3) |
+| Cookie | `__Host-atalaya_access` | `__Host-atalaya_refresh` |
 | En la base | Nada (solo su sesión) | Su SHA-256 |
 
-¿Por qué dos? El de acceso viaja mucho, así que dura poco. El de refresh casi no viaja, y gracias a él la persona no escribe su contraseña cada 10 minutos.
+¿Por qué dos? El de acceso viaja mucho, así que dura poco. El de refresh no sirve sin su sesión en la base y se gasta al usarse, y gracias a él la persona no escribe su contraseña cada 10 minutos.
 
 ### 4. Recorrido: registrarse
 
@@ -996,3 +996,54 @@ El cupo diario es un `INCR` en Redis con vigencia de 24 h puesta **una sola vez*
 ### 5. Lo que NO hace
 
 No pide nada más que un correo, así que alguien con 50 correos válidos puede dejar la demo llena un día: es una negación de servicio de la demo, no un riesgo para los datos. Las organizaciones (varias personas sobre los datos de un negocio) quedan fuera, a propósito (§6 del plan).
+
+## Capítulo v1.1: entrar sin llamar a la puerta
+
+> Lo nuevo: el **modo invitado** del demo público (un clic, sin registro ni correo, con datos de ejemplo) y el arreglo de las **relecturas que se pisan** (P-3). Ataques y defensas en [`laboratorio/v1.1-invitado.md`](laboratorio/v1.1-invitado.md).
+
+### 1. Preparar y probar
+
+```bash
+docker compose exec api npx prisma migrate deploy                              # guest_accounts: users.is_guest, aditiva, con CHECK
+./scripts/preparar-ejemplos.sh                                                 # ahora también llena api/muestras/
+docker compose -f docker-compose.yml -f docker-compose.invitado.yml up -d api  # invitados de 120 s, tope de 3
+```
+
+Abre http://localhost:3070 y pulsa **Entrar como invitado**. Llegas a «Mis archivos» con 4 archivos que el worker revisa ante tus ojos. Analiza los gastos, mira el aviso de arriba y pulsa «Cerrar sesión»: tu cuenta vence en ese momento y, en menos de un minuto, ya no existe.
+
+### 2. La idea: una cuenta como cualquier otra, con menos puertas
+
+El invitado **no es un modo especial del código**: es una fila de `users` con `is_guest = true`, una sesión normal y subidas normales. Por eso todo lo que ya protegía a una cuenta (la guarda de cada petición, el 404 para lo ajeno, la cascada del barrido) le aplica sin escribir nada nuevo. Lo nuevo son **las puertas que se le cierran** (subir, 2FA, correo, cambio de rol) y **los topes** de su entrada.
+
+Lo más importante no está en TypeScript, está en la base:
+
+```sql
+-- api/prisma/migrations/20261218200000_guest_accounts/migration.sql
+CHECK (NOT "is_guest" OR ("password_hash" IS NULL AND "role_id" = 1 AND "expires_at" IS NOT NULL
+                          AND "email" ~ '^invitado-[0-9a-f]{32}@invitado\.invalid$'))
+```
+
+Si mañana un error de código intentara darle contraseña o rol de admin a un invitado, la base dice que no. **La regla vive donde no se puede saltar.**
+
+### 3. El ataque de la fase: lo que pasa cuando no hay ni un correo de por medio
+
+En v1.0 el freno más barato era el correo: crear 50 cuentas exigía 50 buzones. Aquí no hay correo, así que los topes cargan todo el peso: 3 por IP cada hora, 30 vivos, 60 por hora en total, 6 análisis por invitado y 200 al día entre todos. Fíjate en el orden dentro de `GuestService.enter`: primero se cuenta **con candado**, y el tope por hora se cobra **solo si hay lugar**; si no, la transacción se deshace y no nace nadie.
+
+Y una idea que sirve en cualquier proyecto: **el dominio `.invalid` está reservado** (RFC 2606) y nunca entrega. Un correo inventado con un dominio «normal» podría pertenecer, algún día, a alguien real.
+
+### 4. P-3: la red no promete el orden
+
+Dos lecturas en vuelo pueden volver al revés. Si la vieja llega al final, la pantalla muestra algo que el servidor ya no dice. El remedio cabe en 6 líneas (`web/src/lib/use-latest-read.ts`): cada lectura saca un turno y solo pinta si sigue siendo el último. La prueba no espera a tener mala suerte: **fabrica** el desorden reteniendo una respuesta hasta que pasó la siguiente.
+
+### 5. Lo que NO hace
+
+Un atacante con 20 IP puede llenar el demo durante una hora: es negación de servicio del demo, no riesgo para los datos (S-24). Los límites por IP todavía no saben que habrá un Caddy delante del de Atalaya (S-21): eso se resuelve antes de publicar.
+
+### 6. Lo que encontró la revisión (y una cookie que se diseñó mal en v0.2)
+
+Dos revisiones independientes atacaron el modo invitado (`docs/laboratorio/v1.1-invitado.md` §E). Lo más instructivo:
+
+- **`__Secure-` no es `__Host-`.** En v0.2 el refresh viajaba solo a `/api/auth` con el prefijo `__Secure-`, que exige HTTPS pero **admite `Domain=`**. Un subdominio hermano podía plantar su propio refresh con una ruta más larga; el navegador manda primero la de ruta más larga y el servidor se queda con la primera. Resultado: la víctima en la sesión del atacante. Ahora las dos cookies son `__Host-`. Moraleja: un mecanismo de seguridad hay que leerlo entero (qué impide **y qué no**), no por su nombre.
+- **Una IPv6 no es una persona.** A un cliente le dan una red /64 entera: contar «por IP» con IPv6 es no contar. El limitador agrupa por /64 (`api/src/security/ip-tracker.ts`).
+- **El orden de las guardas importa.** Si el tope cuenta antes de revisar el origen, una página ajena puede gastar el cupo de quien la visita.
+- **Un estado al que nadie le hace caso.** Si el worker muere a mitad de una revisión y el archivo se pide borrar, cada parte esperaba a otra: el worker ignoraba lo que tenía borrado pedido y el barrido esperaba a que el worker terminara. Ahora el worker lo cierra sin abrirlo.

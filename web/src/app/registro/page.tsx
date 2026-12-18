@@ -1,6 +1,7 @@
 'use client';
 import { AuthShell } from '@/components/auth-shell';
 import { GoogleButton } from '@/components/google-button';
+import { GuestButton } from '@/components/guest-entry';
 import { api } from '@/lib/browser-api';
 import { useDemo } from '@/lib/use-demo';
 import { useForm } from '@/lib/use-form';
@@ -19,6 +20,22 @@ export default function RegisterPage() {
           <p role="status">{result.message}</p>
           <p className="muted">El enlace vence en 24 horas. En desarrollo, los correos llegan a Mailpit: http://localhost:3071</p>
         </div>
+      </AuthShell>
+    );
+  }
+
+  // v1.1 · Con el modo invitado el registro público está cerrado (la API responde 404): se dice, y se ofrece la entrada.
+  if (demo?.guest.enabled) {
+    return (
+      <AuthShell>
+        <div className="stack">
+          <h1>Registro cerrado en este demo</h1>
+          <p>Para probar Atalaya no necesitas cuenta: entra como invitado y trabaja con los datos de ejemplo.</p>
+        </div>
+        <GuestButton primary />
+        <p style={{ fontSize: 14 }}>
+          ¿Ya tienes cuenta? <a href="/login">Inicia sesión</a>
+        </p>
       </AuthShell>
     );
   }

@@ -27,8 +27,9 @@ export class PasswordResetService {
    */
   async request(email: string): Promise<void> {
     if (!(await this.limits.allowMailTo(email, 'password_reset'))) return;
-    const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true, disabledAt: true } });
-    if (!user || user.disabledAt) {
+    const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true, disabledAt: true, isGuest: true } });
+    // v1.1 · Un invitado no tiene contraseña que restablecer (y su dirección .invalid nunca recibe el correo).
+    if (!user || user.disabledAt || user.isGuest) {
       await this.mail.enqueue(email, noAccountForReset(`${this.origin}/registro`));
       return;
     }

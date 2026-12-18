@@ -22,6 +22,7 @@ export class CspController {
   @HttpCode(204)
   async report(@Body() body: unknown, @Req() req: Request): Promise<void> {
     const detail = summarizeCspReport(body);
-    if (detail) await this.security.record('csp_violation', { ip: req.ip, detail, dedupe: true });
+    // Tope de renglones por origen (v1.1): 5 por minuto en producción; desarrollo y CI lo escalan como los demás.
+    if (detail) await this.security.record('csp_violation', { ip: req.ip, detail, dedupe: true, capPerMinute: scaled(5)() });
   }
 }

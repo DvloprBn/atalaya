@@ -3,11 +3,13 @@ import type { AuthUser } from '../auth/current-user.decorator.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { DemoService } from '../demo/demo.service.js';
+import type { GuestService } from '../guest/guest.service.js';
 import type { RedisService } from '../redis/redis.service.js';
 import { AnalysesService, MAX_ANALYSES_PER_ACCOUNT } from './analyses.service.js';
 import type { ResultsStorage } from './results-storage.js';
 
-const USER = { id: 'u1', email: 'ana@example.com', role: { name: 'usuario', level: 0 }, sessionId: 's1' } as AuthUser;
+const TICKET = { mineKey: 'atalaya:guest:analyses:u1', dayKey: 'atalaya:guest:analyses-day:2026-12-18' };
+const USER = { id: 'u1', email: 'ana@example.com', role: { name: 'usuario', level: 0 }, isGuest: false, sessionId: 's1' } as AuthUser;
 const KEY = 'a'.repeat(32);
 const NOW = new Date('2026-11-18T12:00:00Z');
 const row = (over: Record<string, unknown> = {}) => ({
@@ -38,8 +40,13 @@ function build(opts: { upload?: unknown; count?: number; analysis?: unknown; mov
   const results = { removeAll: vi.fn().mockResolvedValue(undefined), open: vi.fn().mockResolvedValue({ stream: {}, size: 3 }) };
   // La demo apagada: consume/refund no hacen nada (sus reglas se prueban en demo.service.spec.ts).
   const demo = { consume: vi.fn().mockResolvedValue(undefined), refund: vi.fn().mockResolvedValue(undefined) };
-  const service = new AnalysesService(prisma as unknown as PrismaService, redis as unknown as RedisService, results as unknown as ResultsStorage, demo as unknown as DemoService);
-  return { service, prisma, tx, redis, results, demo };
+  // El modo invitado: sus reglas se prueban en guest.service.spec.ts; aquí, que se cobra y se devuelve en su momento.
+  const guest = { consumeAnalysis: vi.fn().mockResolvedValue(TICKET), refundAnalysis: vi.fn().mockResolvedValue(undefined) };
+  const service = new AnalysesService(
+    prisma as unknown as PrismaService, redis as unknown as RedisService, results as unknown as ResultsStorage,
+    demo as unknown as DemoService, guest as unknown as GuestService,
+  );
+  return { service, prisma, tx, redis, results, demo, guest };
 }
 
 describe('AnalysesService.create', () => {
@@ -98,6 +105,26 @@ describe('AnalysesService.create', () => {
     const full = build({ count: MAX_ANALYSES_PER_ACCOUNT });
     await expect(full.service.create(USER, 'up1')).rejects.toThrow(ConflictException);
     expect(full.demo.refund).toHaveBeenCalledWith('analyses', 'u1');
+  });
+
+  it('v1.1: el cupo del invitado se cobra al crear y se DEVUELVE si el análisis no llega a crearse', async () => {
+    const ok = build();
+    await ok.service.create(USER, 'up1');
+    expect(ok.guest.consumeAnalysis).toHaveBeenCalledWith(USER);
+    expect(ok.guest.refundAnalysis).not.toHaveBeenCalled();
+    const full = build({ count: MAX_ANALYSES_PER_ACCOUNT });
+    await expect(full.service.create(USER, 'up1')).rejects.toThrow(ConflictException);
+    expect(full.guest.refundAnalysis).toHaveBeenCalledWith(TICKET); // el boleto de lo que se cobró
+    const capped = build();
+    capped.guest.consumeAnalysis.mockRejectedValueOnce(new Error('tope de invitado'));
+    await expect(capped.service.create(USER, 'up1')).rejects.toThrow('tope de invitado');
+    expect(capped.tx.analysis.create).not.toHaveBeenCalled();
+  });
+
+  it('v1.1: si devolver el cupo falla (Redis caído), sube el error ORIGINAL, no el de Redis', async () => {
+    const full = build({ count: MAX_ANALYSES_PER_ACCOUNT });
+    full.guest.refundAnalysis.mockRejectedValueOnce(new Error('redis caído'));
+    await expect(full.service.create(USER, 'up1')).rejects.toThrow(ConflictException);
   });
 
   it('v1.0: sin cupo (429 de la demo) no se crea nada', async () => {

@@ -58,7 +58,7 @@ export class SecondFactorService {
 
     const user = await this.prisma.user.findFirst({
       where: { id: userId, disabledAt: null, ...notExpired() },
-      select: { id: true, email: true, expiresAt: true, role: { select: { name: true, level: true } } },
+      select: { id: true, email: true, expiresAt: true, isGuest: true, role: { select: { name: true, level: true } } },
     });
     if (!user) return null;
     return { tokens: await this.sessions.start(user.id), user };

@@ -157,3 +157,27 @@
 - Invitado: `is_guest`, cerrado por defecto, vida 2 h. Límites: 3 nuevos por IP/hora, 30 vivos, 60 nuevos/hora en total, 6 análisis por invitado, 200 al día entre invitados.
 - Servidor actual del portafolio, `atalaya.dvloprbn.dev`, `noindex`, sin CDN delante. El super en producción queda pendiente explícito.
 - Orden: cerrar v1.0 (ZAP, H-3) → v1.1 invitado → revisión de seguridad y ZAP → memoria y aislamiento → video → desplegar con visto bueno aparte.
+
+## 2026-12-18 — v1.1, modo invitado: diseño (de Claude, dentro de lo aprobado el mismo día; el dueño puede objetar los añadidos)
+
+- **Interruptor `GUEST_MODE`**, apagado por omisión en todos los compose (también en producción: se enciende a propósito al desplegar). **No convive con `DEMO_MODE`**: la API no arranca con los dos encendidos (en público hay un solo modo, y así el tope de 50 cuentas de la demo nunca cuenta invitados).
+- **Con `GUEST_MODE` el registro público se cierra:** `register` y `verify-email` responden 404, y Google no crea cuentas nuevas (las ya enlazadas entran). Siguen el login, «olvidé mi contraseña» (solo cuentas con correo real) y las cuentas que crea un admin (S-19).
+- **La cuenta de invitado** (`users.is_guest`): rol usuario (nivel 0), sin contraseña, correo sintético `invitado-<32 hex>@invitado.invalid` (`.invalid` es un dominio reservado que nunca entrega, RFC 2606), vida **2 h fijas en producción** (en desarrollo solo se acorta, como la demo). Un CHECK en la base amarra todo eso: un invitado no puede tener contraseña, otro rol, otro dominio ni vivir sin fecha de borrado.
+- **Entrar:** `POST /api/auth/guest` público, sin cuerpo. Topes: **3 por IP cada hora** (limitador por IP, el de siempre), **30 invitados vivos** (conteo con candado en la transacción de alta, como el de la demo) y **60 nuevos por hora en total** (contador en Redis). Lleno: 503 con mensaje fijo que no dice cuántos hay.
+- **Datos de ejemplo por el worker de siempre:** al nacer, la cuenta recibe 4 archivos (ventas con suciedad sembrada, gastos, CFDI en `.zip` y reporte en PDF) como subidas normales en cola; el worker los revisa igual que cualquier subida. Los bytes salen de `api/muestras/`, que llena `scripts/preparar-ejemplos.sh` (deterministas, no se versionan); el `Dockerfile` de producción de la API no construye sin ellos. Si la copia falla, la cuenta se deshace entera.
+- **Lo que un invitado no puede:** subir (403), activar el 2FA (403), cambiar su contraseña (no tiene). **Correo: nunca**; además, `MailService` descarta cualquier dirección `.invalid` (segunda barrera). Un admin ve a los invitados marcados y puede desactivarlos, pero no cambiarles el rol ni pedir un reinicio de 2FA (409).
+- **Cupos:** **6 análisis por invitado** (contador en Redis que vive lo que la cuenta) y **200 al día entre todos los invitados**; borrar no devuelve el cupo; si el análisis no llega a crearse, sí.
+- **Al salir** («Cerrar sesión»), la cuenta del invitado vence en ese momento y el barrido se la lleva con todo lo suyo (no hay forma de volver a entrar a ella). El barrido de la demo corre también con `GUEST_MODE`.
+- **Añadido de Claude:** `GET /api/demo` dice también si el modo invitado está encendido (la pantalla de entrada muestra el botón y esconde el registro) y la vida de un invitado, sin decir cuántos hay.
+- **P-3 en la misma fase:** un solo ayudante del frontend («solo vale la última lectura pedida») en archivos, análisis, un análisis, seguridad de la cuenta y `/admin`, con prueba determinista por pantalla (se retiene la respuesta vieja y se entrega al final).
+
+## 2026-12-18 — S-23 y S-24 (dueño, «haz como recomiendas»)
+
+- **S-23:** el demo público («solo invitado») **no siembra** la cuenta super. Si un día hace falta, se crea a mano desde el servidor. Excepción explícita a la regla de la raíz («usuario super en todo proyecto») para este despliegue.
+- **S-24:** el demo llenable a propósito **se acepta** (negación de servicio del demo, no de datos). Se reacciona solo si pasa con tráfico real (bajar la vida, reto antes de entrar o tope por red /24).
+
+## 2026-12-18 — Revisión de seguridad de v1.1 (Claude, dentro del «haz como recomiendas» del dueño)
+
+- **El refresh pasa a `__Host-` con `Path=/`** (antes `__Secure-` solo a `/api/auth`, decisión de v0.2): `__Secure-` admite `Domain=` y un subdominio hermano podía elegir la sesión de la víctima. Se cambia menos exposición por ruta por no poder ser plantada. Detalle: `docs/laboratorio/v1.1-invitado.md` §E2.
+- **Topes por IP: una IPv6 cuenta por su /64**, y la guarda de origen corre antes que el tope (§E3, §E4).
+- **Los 200 análisis del día gastables en una ráfaga** caen en S-24 (misma clase, misma decisión); no se cambió la cifra aprobada (§D).

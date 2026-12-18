@@ -15,6 +15,8 @@ export interface PublicUser {
   role: { name: string; level: number };
   /** v1.0 · Demo: cuándo se borra la cuenta (la pantalla muestra el aviso y la cuenta regresiva). null = permanente. */
   expiresAt: Date | null;
+  /** v1.1 · La pantalla esconde lo que un invitado no puede usar (la API lo niega de todos modos). */
+  isGuest: boolean;
 }
 
 /** Sesión iniciada, o — si la cuenta tiene 2FA — un reto: la contraseña ya se comprobó, falta el código. */
@@ -47,7 +49,7 @@ export class AuthService {
     // 2. Siempre se verifica una contraseña, exista o no la cuenta (mismo tiempo).
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, passwordHash: true, disabledAt: true, expiresAt: true, role: { select: { name: true, level: true } } },
+      select: { id: true, email: true, passwordHash: true, disabledAt: true, expiresAt: true, isGuest: true, role: { select: { name: true, level: true } } },
     });
     const valid = await verifyPassword(user?.passwordHash, password);
 
@@ -66,6 +68,6 @@ export class AuthService {
       return { challenge: await this.secondFactor.startChallenge(user.id) };
     }
     const tokens = await this.sessions.start(user.id);
-    return { tokens, user: { id: user.id, email: user.email, role: user.role, expiresAt: user.expiresAt } };
+    return { tokens, user: { id: user.id, email: user.email, role: user.role, expiresAt: user.expiresAt, isGuest: user.isGuest } };
   }
 }

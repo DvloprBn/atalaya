@@ -1,6 +1,7 @@
 // Lee la configuración del entorno UNA vez y se niega a arrancar si falta algo.
 // Fallar al arrancar es mejor que fallar a media petición con un error confuso.
 import { type DemoConfig, loadDemo } from './demo-env.js';
+import { type GuestConfig, loadGuest } from './guest-env.js';
 
 /** Un proveedor OpenID Connect (Google). Los endpoints vienen del entorno, nunca de lo que escribe un visitante. */
 export interface OAuthConfig {
@@ -43,6 +44,8 @@ export interface Env {
   oauth: OAuthConfig | null;
   /** v1.0 · null = sin demo (cuentas permanentes). Ver demo-env.ts. */
   demo: DemoConfig | null;
+  /** v1.1 · null = sin modo invitado. Ver guest-env.ts. */
+  guest: GuestConfig | null;
 }
 
 /** S-10: la espera decidida por el dueño (2026-11-20): 48 horas. */
@@ -71,6 +74,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     twoFactorResetDelayS: Number(source.TWO_FACTOR_RESET_DELAY_S ?? TWO_FACTOR_RESET_DELAY_S),
     oauth: loadOAuth(source),
     demo: loadDemo(source),
+    guest: loadGuest(source),
   };
   if (!Number.isInteger(env.port) || env.port <= 0) {
     throw new Error('PORT debe ser un entero positivo');

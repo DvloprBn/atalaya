@@ -40,6 +40,8 @@ export class TwoFactorService {
    * porque, si no, quien robe una sesión podría enlazar SU teléfono a tu cuenta y dejarte fuera.
    */
   async setup(user: AuthUser, password: string) {
+    // v1.1 · Un invitado vive 2 horas y no tiene contraseña: el 2FA no le protege nada.
+    if (user.isGuest) throw new ForbiddenException('Las cuentas de invitado no usan la verificación en dos pasos.');
     await this.reauth(user.id, password);
     const secret = newSecret();
     const secretEnc = this.box.encrypt(secret, user.id);

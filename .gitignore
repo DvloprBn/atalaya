@@ -12,6 +12,8 @@ datos-ejemplo/reporte-ventas.pdf
 datos-ejemplo/manifiesto-pdf.json
 # v1.0 · La copia que el frontend ofrece para descargar (scripts/preparar-ejemplos.sh).
 web/public/ejemplos/
+# v1.1 · Las muestras que recibe cada invitado (también de scripts/preparar-ejemplos.sh).
+api/muestras/
 
 # Producción: secretos y configuración real (S-1). Nunca al repo.
 secrets/

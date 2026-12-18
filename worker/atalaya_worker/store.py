@@ -44,11 +44,15 @@ class Store:
         Es UNA sentencia atómica (el SELECT ... FOR UPDATE bloquea la fila): un mensaje repetido, o dos workers,
         no pueden tomar el mismo archivo. `estaba_a_medias` = ya estaba en «checking»: una revisión anterior
         murió sin terminar, y un archivo que ya mató al worker una vez NO se vuelve a abrir.
+
+        v1.1 · Uno «a medias» con borrado pedido TAMBIÉN se toma (para cerrarlo como worker_timeout, sin abrirlo): la
+        API y el barrido solo borran lo que ya no está en «checking», así que dejarlo ahí lo atascaba para siempre.
         """
         row = (
             self.conn()
             .execute(
-                "WITH old AS (SELECT id, status FROM uploads WHERE id = %s AND delete_requested_at IS NULL "
+                "WITH old AS (SELECT id, status FROM uploads WHERE id = %s "
+                "AND (delete_requested_at IS NULL OR status = 'checking') "
                 "AND status IN ('queued', 'checking') FOR UPDATE) "
                 "UPDATE uploads u SET status = 'checking' FROM old WHERE u.id = old.id "
                 "RETURNING u.id, u.kind, u.sha256, u.size_bytes, u.storage_key, old.status = 'checking'",

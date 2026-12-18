@@ -71,10 +71,26 @@ export class SessionsService {
     });
   }
 
-  /** Cierra la sesión dueña de este refresh (logout). */
+  /**
+   * Cierra la sesión dueña de este refresh (logout). v1.1: si es de un invitado, su cuenta vence en ese momento
+   * (nadie puede volver a entrar a ella: no tiene contraseña) y el barrido se lleva sus datos en la próxima vuelta.
+   */
   async revokeByRefresh(refresh: string, reason: RevokeReason): Promise<void> {
-    const token = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(refresh) } });
-    if (token) await this.revoke(token.sessionId, reason);
+    const token = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: sha256(refresh) },
+      select: { sessionId: true, session: { select: { userId: true, user: { select: { isGuest: true } } } } },
+    });
+    if (!token) return;
+    // Juntas o ninguna: una sesión cerrada con la cuenta de invitado aún viva ocuparía su lugar 2 h sin dueño.
+    await this.prisma.$transaction(async (tx) => {
+      await this.revoke(token.sessionId, reason, tx);
+      if (!token.session.user.isGuest) return;
+      // Condicionado a «sigue viva»: nunca mueve hacia adelante una fecha que ya pasó.
+      await tx.user.updateMany({
+        where: { id: token.session.userId, isGuest: true, expiresAt: { gt: new Date() } },
+        data: { expiresAt: new Date() },
+      });
+    });
   }
 
   async revoke(sessionId: string, reason: RevokeReason, tx: Tx = this.prisma): Promise<void> {

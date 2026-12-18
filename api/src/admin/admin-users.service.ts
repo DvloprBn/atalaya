@@ -1,10 +1,11 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/current-user.decorator.js';
 import { InvitationsService } from '../auth/invitations.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { TwoFactorResets } from '../auth/two-factor/two-factor-resets.js';
 import { TwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { DemoService } from '../demo/demo.service.js';
+import { isUndeliverable } from '../guest/guest-email.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { writeAudit } from '../security/audit.js';
@@ -19,6 +20,8 @@ export interface AdminUser {
   email: string;
   role: { name: string; level: number };
   status: 'active' | 'invited' | 'disabled';
+  /** v1.1 · Invitado: se puede desactivar (cortar a quien abusa), no cambiarle el rol. */
+  isGuest: boolean;
   createdAt: Date;
   /** S-10: el admin necesita saber si tiene 2FA, y si ya hay una solicitud de quitarlo (y cuándo se aplica). */
   twoFactor: 'off' | 'on' | 'reset_pending';
@@ -30,6 +33,7 @@ const SELECT = {
   email: true,
   passwordHash: true,
   disabledAt: true,
+  isGuest: true,
   createdAt: true,
   role: { select: { name: true, level: true } },
   twoFactor: { select: { confirmedAt: true } },
@@ -77,6 +81,8 @@ export class AdminUsersService {
     const role = await this.assignableRole(actor, roleName);
     const id = await this.prisma.$transaction(async (tx) => {
       await this.ensureCapacity(tx, role);
+      // v1.1 · El dominio de los invitados está reservado (también lo exige la base): nunca recibiría la invitación.
+      if (isUndeliverable(email)) throw new BadRequestException('Ese dominio está reservado y no recibe correo');
       if (await tx.user.findUnique({ where: { email }, select: { id: true } })) {
         throw new ConflictException('Ya existe una cuenta con ese correo');
       }
@@ -95,6 +101,7 @@ export class AdminUsersService {
     await this.prisma.$transaction(async (tx) => {
       const target = await this.lockTarget(tx, actor, id);
       if (!canAssign(actor.role.level, target.level, role.level)) throw new ForbiddenException();
+      if (target.isGuest) throw new ConflictException('Una cuenta de invitado no cambia de rol'); // y la base tampoco lo deja
       if (target.roleId !== role.id) await this.ensureCapacity(tx, role);
       await tx.user.update({ where: { id }, data: { roleId: role.id } });
       await writeAudit(tx, 'role_changed', actor.id, id, role.name);
@@ -161,8 +168,8 @@ export class AdminUsersService {
    * si dos admins actúan a la vez sobre ella, el segundo espera y ve lo que hizo el primero.
    */
   private async lockTarget(tx: Tx, actor: AuthUser, id: string) {
-    const [row] = await tx.$queryRaw<{ level: number; roleId: number; disabled: boolean }[]>`
-      SELECT r.level, u.role_id AS "roleId", u.disabled_at IS NOT NULL AS disabled
+    const [row] = await tx.$queryRaw<{ level: number; roleId: number; disabled: boolean; isGuest: boolean }[]>`
+      SELECT r.level, u.role_id AS "roleId", u.disabled_at IS NOT NULL AS disabled, u.is_guest AS "isGuest"
       FROM users u JOIN roles r ON r.id = u.role_id
       WHERE u.id = ${id}::uuid
       FOR UPDATE OF u`;
@@ -188,6 +195,7 @@ type UserRow = {
   email: string;
   passwordHash: string | null;
   disabledAt: Date | null;
+  isGuest: boolean;
   createdAt: Date;
   role: { name: string; level: number };
   twoFactor: { confirmedAt: Date | null } | null;
@@ -195,8 +203,9 @@ type UserRow = {
 };
 
 function toAdminUser(u: UserRow): AdminUser {
-  const status = u.disabledAt ? 'disabled' : u.passwordHash ? 'active' : 'invited';
+  // Un invitado no tiene contraseña y no por eso es una invitación pendiente.
+  const status = u.disabledAt ? 'disabled' : u.passwordHash || u.isGuest ? 'active' : 'invited';
   const pendingReset = u.twoFactorResets[0]?.effectiveAt ?? null;
   const twoFactor = pendingReset ? 'reset_pending' : u.twoFactor?.confirmedAt ? 'on' : 'off';
-  return { id: u.id, email: u.email, role: u.role, status, createdAt: u.createdAt, twoFactor, twoFactorResetAt: pendingReset };
+  return { id: u.id, email: u.email, role: u.role, status, isGuest: u.isGuest, createdAt: u.createdAt, twoFactor, twoFactorResetAt: pendingReset };
 }

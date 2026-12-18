@@ -2,24 +2,27 @@
 
 > **Cómo leerlo:** el ESTADO VIVO es lo único vigente y se **reescribe** al cerrar cada sesión; el Historial solo suma filas. Pendientes en [`PENDIENTES.md`](PENDIENTES.md), decisiones en [`DECISIONES.md`](DECISIONES.md), plan en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md).
 
-Última actualización: **2026-12-18** (v1.0 cerrada; sigue v1.1)
+Última actualización: **2026-12-18** (v1.1 en PR #13 con la revisión de seguridad)
 
 ---
 
 ## 1. Dónde estamos
 ### ESTADO VIVO (único vigente) — reescrito 2026-12-18
 
-**Situación:** **v1.0 cerrada:** PR #12 fusionado en `main` y etiqueta `v1.0` (en `44dc89d`), con el CI en verde. `main` sigue en v0.12. Aprobado el demo público «solo invitado» (v1.1, `DECISIONES.md` 2026-12-18).
-**Hecho hoy:** ZAP de API y sitio, 0 fallas (`docs/laboratorio/v1.0-zap.md`); corregidos la contraseña en la URL sin JavaScript y el tipo de los errores de exportación; lint de la e2e del demo; `cross-spawn` y `filelock` al día; `scripts/probar-produccion.sh` y trabajo «produccion» en el CI.
-**Pruebas (2026-12-18):** API 372 · worker 353 · e2e 162 + 9 de la demo · Chrome 44 + 1 de la demo · smoke, permisos del worker y producción desechable en verde. El CI del PR pasó los 6 trabajos, tras dos arreglos: el tope de peticiones entre suites (el CI reinicia la API) y una relectura vieja que pisaba a la nueva en `/admin` (P-3 cubre las demás pantallas).
-**Siguiente:** v1.1, modo invitado, en `fase/v1.1-invitado` (`DECISIONES.md` 2026-12-18; incluye P-3).
-**Antes de publicar:** límites por IP detrás de los dos Caddy, topes de memoria y medir el pico, super en producción.
-**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6). (2) Antes de una e2e, `docker compose up -d --build api worker`. (3) Demo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d api`. (4) Antes de construir `web`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`.
+**Situación:** v1.0 cerrada (`main`, etiqueta `v1.0`). **v1.1** (modo invitado + P-3) comiteada en `fase/v1.1-invitado` (`d14d9cf`), **PR #13 abierto con el CI 6/6 en verde, sin fusionar** (espera la revisión del dueño). La revisión de seguridad y sus arreglos van en el mismo PR (segundo commit).
+**Hecho después del PR:** revisión con `revisor-seguridad` y `atacante` (ninguno crítico ni alto) y 13 arreglos con su prueba (`docs/laboratorio/v1.1-invitado.md` §E). Entre ellos: el barrido atascado con el worker muerto (`store.py`), el refresh como `__Host-`, el tope IPv6 por /64, el origen antes del tope, desactivar libera el lugar, la sesión huérfana, el tope de la bitácora CSP y `X-Robots-Tag`. ZAP de v1.1 en producción desechable, sin fallas (`docs/laboratorio/v1.1-zap.md`). S-25 nuevo (transferencia sin tope).
+**Pruebas (2026-12-18, tras los arreglos):** API 401 · e2e 166 (normal) + 12 del invitado · Chrome 47 + 1 del invitado · worker 353 + ruff · smoke y build del front en verde. Fallas sembradas confirmadas: E1, E2, E4, E5, E6 y E7 fallan sin su arreglo.
+**Siguiente:** el dueño revisa el PR #13 → fusionar y etiqueta `v1.1` → S-21, S-22, S-25 → video → desplegar con visto bueno aparte.
+**Antes de publicar:** S-21 (IP real detrás de los dos Caddy; IPv6), S-22 (topes de memoria y pico), S-25 (transferencia de `/ejemplos` y exportaciones).
+**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6); el tope de invitados es por hora: si da 429 o 503, reiniciar la API y borrar `atalaya:guest:new:*` del Redis local. (2) La API de desarrollo monta `api/` y recompila sola: una falla sembrada que **no compila** deja corriendo el código anterior (confirmarla con un `curl` antes de la prueba). (3) Demo: `-f docker-compose.demo.yml`; invitado: `-f docker-compose.invitado.yml` (no juntos). (4) Antes de construir `web` o `api`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`. (6) Tras cambiar el schema, `npx prisma generate` también en el host.
 
 ## Historial
 
 | Fecha | Qué |
 |---|---|
+| 2026-12-18 | Revisión de seguridad de v1.1 (revisor + atacante, nada crítico ni alto): 13 arreglos con prueba, refresh `__Host-`, tope IPv6 /64, barrido atascado corregido en el worker; ZAP sin fallas; S-25. API 401, e2e 166 + 12, Chrome 47 + 1, worker 353. Comiteada y subida al PR #13. |
+| 2026-12-18 | v1.1 comiteada (`d14d9cf`), subida y PR #13 con el CI 6/6 en verde; sin fusionar. |
+| 2026-12-18 | v1.1 construida en `fase/v1.1-invitado` (sin commit): modo invitado (contrato, migración con CHECK, `api/src/guest/`, puertas cerradas, cupos, barrido, pantallas, CI) y P-3 (`useLatestRead` + 3 pruebas deterministas). API 391, e2e del invitado 10, Chrome 47 + 1. |
 | 2026-12-18 | ZAP (API y sitio, 0 fallas), dos correcciones, H-3 (producción desechable y CI) y aprobado el demo «solo invitado». PR #12 fusionado y etiqueta `v1.0`. |
 | 2026-11-20 | Demo de 24 h construida y verificada en `fase/v1.0-produccion` (API 372, e2e 162 + 9 de la demo, Chrome 42 + 1, smoke en verde): `expires_at`, vencida = desactivada, tope global con candado, cupos de 24 h, casilla en la API, barrido, aviso fijo y datos de ejemplo; `/api/*` sin CSP desde S-2, corregido. ZAP se lanzó y se detuvo sin resultados (stack desechable desmontado): queda por repetir. Lección 267 en la Biblioteca. |
 | 2026-11-20 | v1.0 a medias en `fase/v1.0-produccion` (subida a `origin` en el cierre): compose de producción y secretos (S-1, S-3–S-5), contraseñas comunes (S-8), CSP con nonce en bloqueo (S-2), rotación de la llave del 2FA con ensayo en vivo sobre 63 filas (S-9) y recuperación asistida decidida por el dueño (S-10). API 350, e2e 162, Chrome 42. Hallazgos propios corregidos: la API arrancaba muda con la llave equivocada (ahora avisa), una base falsa que no podía detectar la falta del «compara y cambia», y un pendiente sin cubrir (la persona que recupera su teléfono antes de las 48 h). |

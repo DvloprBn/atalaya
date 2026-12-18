@@ -72,6 +72,8 @@ export class OAuthAccounts {
       return { userId: existing.id, outcome: 'linked' };
     }
 
+    // v1.1 · Con el modo invitado el registro público está cerrado, también por Google.
+    if (loadEnv().guest) throw new OAuthError('registration_closed');
     const created = await this.prisma.$transaction(async (tx) => {
       const expiresAt = await this.demo.reserveSeat(tx); // demo: nace con fecha de borrado (o 503 si está llena)
       const user = await tx.user.create({ data: { email, emailVerifiedAt: new Date(), roleId: DEFAULT_ROLE_ID, expiresAt }, select: { id: true } });

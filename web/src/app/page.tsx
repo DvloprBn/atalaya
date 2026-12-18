@@ -1,4 +1,5 @@
 import { AuthShell } from '@/components/auth-shell';
+import { GuestButton, RegisterLink } from '@/components/guest-entry';
 import { getHealth } from '@/lib/api';
 
 // Se arma en el servidor en cada visita: el estado tiene que ser el de ahora.
@@ -21,8 +22,10 @@ export default async function HomePage() {
 
       <div className="row">
         <a href="/login" className="button">Entrar</a>
-        <a href="/registro" className="button secondary">Crear una cuenta</a>
+        <RegisterLink className="button secondary">Crear una cuenta</RegisterLink>
       </div>
+      {/* v1.1 · Solo con el modo invitado encendido (lo dice la API). */}
+      <GuestButton primary />
 
       <section className="stack" aria-labelledby="estado">
         <h2 id="estado">Estado del sistema</h2>

@@ -12,7 +12,7 @@ const MINUTE = 60_000;
  * Accesibilidad: el texto NO es una región «viva». Un lector de pantalla que anunciara cada minuto que pasa
  * interrumpiría todo; el aviso se lee completo al recorrer la página.
  */
-export function DemoBanner({ expiresAt }: { expiresAt: string }) {
+export function DemoBanner({ expiresAt, guest = false }: { expiresAt: string; guest?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     // Cada 30 s basta para una cuenta en minutos (y no despierta al navegador cada segundo).
@@ -27,10 +27,18 @@ export function DemoBanner({ expiresAt }: { expiresAt: string }) {
 
   return (
     <aside className={styles.banner} aria-label="Aviso de la demo" data-testid="demo-banner">
-      <p>
-        <strong>Cuenta de prueba.</strong> Esta cuenta y todo lo que subas se borran el <time dateTime={expiresAt}>{when}</time>. Usa
-        solo datos de prueba.
-      </p>
+      {guest ? (
+        // v1.1 · El invitado no sube nada: su aviso habla de los datos de ejemplo y de sus análisis.
+        <p>
+          <strong>Sesión de invitado.</strong> Trabajas con datos de ejemplo de un café ficticio. Esta cuenta y tus análisis se
+          borran el <time dateTime={expiresAt}>{when}</time>, o antes si cierras sesión.
+        </p>
+      ) : (
+        <p>
+          <strong>Cuenta de prueba.</strong> Esta cuenta y todo lo que subas se borran el <time dateTime={expiresAt}>{when}</time>. Usa
+          solo datos de prueba.
+        </p>
+      )}
       <p className={styles.left} data-testid="demo-countdown">
         {left > 0 ? `Quedan ${formatLeft(left)}` : 'Esta cuenta ya venció: se borra en los próximos minutos.'}
       </p>

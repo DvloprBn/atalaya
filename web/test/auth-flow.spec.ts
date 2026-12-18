@@ -29,9 +29,10 @@ test('registro, confirmación, sesión con renovación automática y salida', as
 
   // Las cookies son las que prometimos: httpOnly, Secure y SameSite=Strict.
   const cookies = await context.cookies();
-  for (const name of ['__Host-atalaya_access', '__Secure-atalaya_refresh']) {
+  for (const name of ['__Host-atalaya_access', '__Host-atalaya_refresh']) {
     const cookie = cookies.find((c) => c.name === name);
-    expect(cookie, name).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict' });
+    // __Host-: sin Domain (no la comparte ni la pisa un subdominio) y Path=/ (v1.1, M-3 del laboratorio).
+    expect(cookie, name).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/', domain: 'localhost' });
   }
 
   // Simula que pasaron 10 minutos: el acceso desaparece. La página debe renovarlo sola.
