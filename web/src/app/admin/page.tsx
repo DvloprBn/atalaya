@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { AppShell } from '@/components/app-shell';
 import type { components } from '@/lib/api-schema';
 import { api } from '@/lib/browser-api';
@@ -24,9 +24,12 @@ export default function AdminPage() {
 
   // Siempre se vuelve a leer del servidor tras una acción: la pantalla nunca
   // muestra un cambio que el servidor no confirmó (lección 26).
+  // Dos acciones seguidas lanzan dos relecturas y la primera puede llegar al final: solo vale la última pedida.
+  const lastRead = useRef(0);
   const reload = useCallback(async (q = query) => {
+    const turn = ++lastRead.current;
     const res = await api.get<AdminUserPage>(`/api/admin/users?q=${encodeURIComponent(q)}`);
-    if (res.ok && res.data) setPage(res.data);
+    if (turn === lastRead.current && res.ok && res.data) setPage(res.data);
   }, [query]);
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function AdminPage() {
 
       <section className="card stack" aria-labelledby="invitar">
       <h2 id="invitar">Invitar a una persona</h2>
-      <form onSubmit={create.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
+      <form method="post" onSubmit={create.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
         <label>
           Correo <input name="email" type="email" required maxLength={254} />
         </label>{' '}
@@ -79,7 +82,7 @@ export default function AdminPage() {
 
       <section className="card stack" aria-labelledby="cuentas">
       <h2 id="cuentas">Cuentas</h2>
-      <form onSubmit={(e) => (e.preventDefault(), void reload())} className="row" style={{ alignItems: 'flex-end' }}>
+      <form method="post" onSubmit={(e) => (e.preventDefault(), void reload())} className="row" style={{ alignItems: 'flex-end' }}>
         <label>
           Buscar por correo <input value={query} onChange={(e) => setQuery(e.target.value)} maxLength={100} />
         </label>{' '}
@@ -93,6 +96,7 @@ export default function AdminPage() {
               <th scope="col">Correo</th>
               <th scope="col">Rol</th>
               <th scope="col">Estado</th>
+              <th scope="col">2FA</th>
               <th scope="col">Acciones</th>
             </tr>
           </thead>

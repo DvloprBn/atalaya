@@ -42,6 +42,35 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...complete, NODE_ENV: 'production' }).throttleScale).toBe(1);
   });
 
+  it('S-3: en producción rechaza valores de ejemplo (con 32+ caracteres que pasarían el resto) y no muestra el valor', () => {
+    const example = 'cambia-esto-por-64-caracteres-aleatorios-de-openssl-rand-hex-32';
+    expect(() => loadEnv({ ...complete, JWT_SECRET: example, NODE_ENV: 'production' })).toThrow('JWT_SECRET conserva');
+    expect(() => loadEnv({ ...complete, JWT_SECRET: example, NODE_ENV: 'production' })).not.toThrow(example);
+    expect(() => loadEnv({ ...complete, REDIS_URL: 'redis://:cambia-esto-tambien@redis:6379', NODE_ENV: 'production' })).toThrow('REDIS_URL');
+    expect(() => loadEnv({ ...complete, DATABASE_URL: 'postgresql://u:cambia-esto-por-una@db/x', NODE_ENV: 'production' })).toThrow('DATABASE_URL');
+    // En desarrollo el ejemplo sigue valiendo (es el flujo de «copia .env.example y arranca»).
+    expect(loadEnv({ ...complete, JWT_SECRET: example }).jwtSecret).toBe(example);
+    expect(loadEnv({ ...complete, NODE_ENV: 'production' }).port).toBe(3000);
+  });
+
+  it('S-9: TOTP_ENCRYPTION_KEYS_OLD es opcional, admite varias separadas por comas y rechaza una mal formada sin mostrarla', () => {
+    expect(loadEnv(complete).totpEncryptionKeysOld).toEqual([]);
+    const a = 'cd'.repeat(32), b = 'ef'.repeat(32);
+    expect(loadEnv({ ...complete, TOTP_ENCRYPTION_KEYS_OLD: ` ${a} , ${b},` }).totpEncryptionKeysOld).toEqual([a, b]);
+    const bad = 'zz'.repeat(32);
+    expect(() => loadEnv({ ...complete, TOTP_ENCRYPTION_KEYS_OLD: `${a},${bad}` })).toThrow('TOTP_ENCRYPTION_KEYS_OLD');
+    expect(() => loadEnv({ ...complete, TOTP_ENCRYPTION_KEYS_OLD: `${a},${bad}` })).not.toThrow(bad);
+  });
+
+  it('S-10: la espera del restablecimiento vale 48 h, se puede bajar fuera de producción y en producción no se acorta', () => {
+    expect(loadEnv(complete).twoFactorResetDelayS).toBe(172_800);
+    expect(loadEnv({ ...complete, TWO_FACTOR_RESET_DELAY_S: '5' }).twoFactorResetDelayS).toBe(5);
+    expect(() => loadEnv({ ...complete, TWO_FACTOR_RESET_DELAY_S: '0' })).toThrow('TWO_FACTOR_RESET_DELAY_S');
+    expect(() => loadEnv({ ...complete, TWO_FACTOR_RESET_DELAY_S: '999999' })).toThrow('TWO_FACTOR_RESET_DELAY_S');
+    expect(() => loadEnv({ ...complete, TWO_FACTOR_RESET_DELAY_S: '5', NODE_ENV: 'production' })).toThrow('no se acorta');
+    expect(loadEnv({ ...complete, NODE_ENV: 'production' }).twoFactorResetDelayS).toBe(172_800);
+  });
+
   describe('OAuth (login con Google)', () => {
     const oauth = {
       OAUTH_CLIENT_ID: 'id', OAUTH_CLIENT_SECRET: 's', OAUTH_ISSUER: 'https://accounts.google.com',

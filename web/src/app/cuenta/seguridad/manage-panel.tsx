@@ -52,7 +52,7 @@ export function ManagePanel({ status, onChanged }: { status: TwoFactorStatus; on
 
 function Credentials({ form, button }: { form: ReturnType<typeof useForm>; button: string }) {
   return (
-    <form onSubmit={form.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
+    <form method="post" onSubmit={form.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
       <label>
         Contraseña
         <input name="password" type="password" required maxLength={128} autoComplete="current-password" />

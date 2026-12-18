@@ -11,6 +11,7 @@ import { InvitationsService } from './invitations.service.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { RegistrationService } from './registration.service.js';
 import { SessionsService } from './sessions.service.js';
+import { TwoFactorResets } from './two-factor/two-factor-resets.js';
 
 // El controlador solo traduce HTTP ↔ servicios: lee el cuerpo y las cookies,
 // llama al servicio y arma la respuesta. Ninguna regla de negocio vive aquí.
@@ -28,6 +29,7 @@ export class AuthController {
     private readonly passwordReset: PasswordResetService,
     private readonly sessions: SessionsService,
     private readonly invitations: InvitationsService,
+    private readonly resets: TwoFactorResets,
   ) {}
 
   @Public()
@@ -90,7 +92,7 @@ export class AuthController {
 
   @Get('me')
   me(@CurrentUser() user: AuthUser): PublicUser {
-    return { id: user.id, email: user.email, role: user.role };
+    return { id: user.id, email: user.email, role: user.role, expiresAt: user.expiresAt };
   }
 
   @Public()
@@ -111,13 +113,22 @@ export class AuthController {
     return { message: 'Contraseña actualizada. Se cerraron todas tus sesiones; vuelve a entrar.' };
   }
 
+  /** S-10: la persona cancela con el enlace de su correo. Misma respuesta pase lo que pase (no se dice si el enlace servía). */
+  @Public()
+  @Throttle({ default: { limit: scaled(5), ttl: 15 * MIN } })
+  @Post('two-factor-reset/cancel')
+  @HttpCode(200)
+  async cancelTwoFactorReset(@Body() dto: TokenDto) {
+    await this.resets.cancelByToken(dto.token);
+    return { message: 'Si había una solicitud pendiente para tu cuenta, quedó cancelada. Tu 2FA sigue activo.' };
+  }
+
   @Public()
   @Throttle({ default: { limit: scaled(5), ttl: 15 * MIN } })
   @Post('accept-invite')
   @HttpCode(200)
   async acceptInvite(@Body() dto: ResetPasswordDto) {
     const result = await this.invitations.accept(dto.token, dto.password);
-    if (result === 'password-contains-email') throw new BadRequestException('La contraseña no puede contener tu correo');
     if (!result) throw new BadRequestException(INVALID_LINK);
     return { message: 'Cuenta activada. Ya puedes iniciar sesión.' };
   }

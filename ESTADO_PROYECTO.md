@@ -2,25 +2,27 @@
 
 > **Cómo leerlo:** el ESTADO VIVO es lo único vigente y se **reescribe** al cerrar cada sesión; el Historial solo suma filas. Pendientes en [`PENDIENTES.md`](PENDIENTES.md), decisiones en [`DECISIONES.md`](DECISIONES.md), plan en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md).
 
-Última actualización: **2026-11-19** (cierre: v0.12 cerrada y etiquetada)
+Última actualización: **2026-12-18** (PR #12 con CI en verde; falta fusionar)
 
 ---
 
 ## 1. Dónde estamos
-### ESTADO VIVO (único vigente) — reescrito 2026-11-19
+### ESTADO VIVO (único vigente) — reescrito 2026-12-18
 
-**Situación:** `main` tiene hasta **v0.12** (PDF) y todas las etiquetas `v0.1`–`v0.12` (`v0.12` en `16e307d`, PR #11 fusionado con el CI 5/5). `gh` está instalado y con sesión: PR, CI y registros (`gh run view --log-failed`) se manejan desde aquí (`gh pr edit` falla en la 2.46; usar `gh api`). Detalle de v0.12 en `docs/historial/ESTADOS_ANTERIORES.md` y su diseño en `DECISIONES.md`.
-**Hecho en v0.12:** puerta de `.pdf` en la API, lector en un proceso hijo con topes de memoria, CPU y reloj, tabla lógica con `table_skipped`, pantalla, laboratorio, capítulo y generador; el CI destapó 4 cosas, corregidas antes de fusionar (`/api/health` en una e2e, `THROTTLE_SCALE` a 15, `overrides` de `effect`, diagnóstico de contenedores si algo falla).
-**Pruebas (2026-11-19):** worker 352 · API 303 · e2e 150 · Chrome 38 · CI 5/5 · fallas sembradas detectadas (11/11 en el lector, 5/5 en la puerta).
-**Siguiente:** **v1.0** según `PLAN_DESARROLLO.md` (demo de 24 h, compose de producción, CSP en bloqueo, ZAP; ahí caen S-1 a S-5 y S-8 a S-10).
-**Bloqueos:** ninguno técnico. Google de verdad necesita un cliente OAuth que crea el dueño (opcional, S-12).
-**Pendientes** (en `PENDIENTES.md`): D-1 a D-4, H-2, P-1, P-2 y los de seguridad S-1 a S-13.
-**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` (tope en memoria, S-6), pero **el CI no reinicia** entre el smoke y las e2e: una e2e no consulta `/api/health`, y para reproducir el CI no se reinicia; `THROTTLE_SCALE` es 15. (2) Antes de una e2e, `docker compose up -d --build api worker`; tras cambiar dependencias, `--renew-anon-volumes` (el volumen de `node_modules` esconde la versión nueva). (3) `.env` con `WORKER_REDIS_PASSWORD` y `WORKER_DB_PASSWORD`. (4) Los PDF de prueba salen de `worker/tests/pdf_maker.py` y `api/test/e2e/pdf.ts`.
+**Situación:** v1.0 en `fase/v1.0-produccion`, subida, con el **PR #12 abierto y el CI en verde** (commit `37dc54f`), sin fusionar. `main` sigue en v0.12. Aprobado el demo público «solo invitado» (v1.1, `DECISIONES.md` 2026-12-18).
+**Hecho hoy:** ZAP de API y sitio, 0 fallas (`docs/laboratorio/v1.0-zap.md`); corregidos la contraseña en la URL sin JavaScript y el tipo de los errores de exportación; lint de la e2e del demo; `cross-spawn` y `filelock` al día; `scripts/probar-produccion.sh` y trabajo «produccion» en el CI.
+**Pruebas (2026-12-18):** API 372 · worker 353 · e2e 162 + 9 de la demo · Chrome 44 + 1 de la demo · smoke, permisos del worker y producción desechable en verde. El CI del PR pasó los 6 trabajos (antes falló uno por el tope de peticiones entre suites; ahora reinicia la API).
+**Siguiente:** fusionar el PR #12 y etiquetar `v1.0` (visto bueno del dueño); después v1.1, modo invitado, en `fase/v1.1-invitado`.
+**Antes de publicar:** límites por IP detrás de los dos Caddy, topes de memoria y medir el pico, super en producción.
+**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6). (2) Antes de una e2e, `docker compose up -d --build api worker`. (3) Demo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d api`. (4) Antes de construir `web`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`.
 
 ## Historial
 
 | Fecha | Qué |
 |---|---|
+| 2026-12-18 | ZAP (API y sitio, 0 fallas), dos correcciones, H-3 (producción desechable y CI) y aprobado el demo «solo invitado». PR #12 con CI en verde. |
+| 2026-11-20 | Demo de 24 h construida y verificada en `fase/v1.0-produccion` (API 372, e2e 162 + 9 de la demo, Chrome 42 + 1, smoke en verde): `expires_at`, vencida = desactivada, tope global con candado, cupos de 24 h, casilla en la API, barrido, aviso fijo y datos de ejemplo; `/api/*` sin CSP desde S-2, corregido. ZAP se lanzó y se detuvo sin resultados (stack desechable desmontado): queda por repetir. Lección 267 en la Biblioteca. |
+| 2026-11-20 | v1.0 a medias en `fase/v1.0-produccion` (subida a `origin` en el cierre): compose de producción y secretos (S-1, S-3–S-5), contraseñas comunes (S-8), CSP con nonce en bloqueo (S-2), rotación de la llave del 2FA con ensayo en vivo sobre 63 filas (S-9) y recuperación asistida decidida por el dueño (S-10). API 350, e2e 162, Chrome 42. Hallazgos propios corregidos: la API arrancaba muda con la llave equivocada (ahora avisa), una base falsa que no podía detectar la falta del «compara y cambia», y un pendiente sin cubrir (la persona que recupera su teléfono antes de las 48 h). |
 | 2026-11-19 | Cierre de sesión: ESTADO VIVO acortado (el detalle de v0.12 bajó a `docs/historial/`), lección 265 en la Biblioteca (proceso hijo con topes, fallas sembradas, CI ≠ local, volumen anónimo, `overrides`, comprobar `gh`). |
 | 2026-11-19 | v0.12 cerrada: PR #11 fusionado con el CI 5/5 y etiqueta `v0.12` en `16e307d`. Antes de fusionar, el CI destapó 4 cosas, corregidas en la rama: la e2e de la bomba contra `/api/health` (429 tras el smoke), el tope de subidas (`THROTTLE_SCALE` a 15), GHSA-7589-6fvf-x4pw en `effect` (`overrides`, H-2) y una API muda sin reproducir (P-2; el CI ahora imprime su estado). Corregida la nota vieja «no hay `gh`»: sí está instalado y con sesión. |
 | 2026-11-19 | v0.12 construida y verificada en `fase/v0.12-pdf`: contrato 0.12.0 y migración `pdf_kinds`, puerta de `.pdf` en la API, lector de PDF en un proceso hijo con topes (memoria, CPU, reloj) y tabla lógica, pantalla, laboratorio, capítulo y generador. Worker 352, API 303, e2e 150, Chrome 38; fallas sembradas detectadas. Commits locales; falta subir, PR, CI, fusionar y etiqueta. |
