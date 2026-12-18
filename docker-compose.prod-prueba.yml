@@ -1,0 +1,8 @@
+# Solo para PROBAR la producción en una máquina desechable (scripts/probar-produccion.sh y el CI).
+# Se combina con docker-compose.prod.yml y agrega un Mailpit que recibe los correos. Nunca va a un servidor.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8196}:8025"
+    networks: [edge]

@@ -71,6 +71,17 @@ jobs:
       - run: uv run pytest -q
       - run: uv run pip-audit
 
+  produccion:
+    name: Producción desechable (imágenes y compose reales)
+    needs: [api, web, worker]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./scripts/preparar-ejemplos.sh
+      # H-3: construye las imágenes `runtime` y `migrate`, levanta docker-compose.prod.yml con secretos de un solo uso,
+      # recorre registro → análisis → exportación y comprueba el endurecimiento. El guion lo borra todo al terminar.
+      - run: ./scripts/probar-produccion.sh
+
   e2e:
     name: Sistema completo (Docker + prueba de humo)
     needs: [api, web, worker]
