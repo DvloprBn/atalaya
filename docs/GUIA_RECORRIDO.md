@@ -957,7 +957,7 @@ No lee tablas sin líneas ni escaneos, ni abre PDF con contraseña. `pypdfium2` 
 
 ## Capítulo v1.0: producción y una demo abierta a cualquiera
 
-> Lo nuevo: el sistema queda listo para salir a internet. Endurecimiento de producción (secretos en archivos, CSP en bloqueo, llave del 2FA rotable y recuperación asistida del 2FA: ver [`laboratorio/v1.0-rotacion-totp.md`](laboratorio/v1.0-rotacion-totp.md) y [`laboratorio/v1.0-recuperacion-2fa.md`](laboratorio/v1.0-recuperacion-2fa.md)) y la **demo de 24 h**, con ataques y defensas en [`laboratorio/v1.0-demo.md`](laboratorio/v1.0-demo.md). Falta el escaneo ZAP (se agrega aquí al correrlo).
+> Lo nuevo: el sistema queda listo para salir a internet. Endurecimiento de producción (secretos en archivos, CSP en bloqueo, llave del 2FA rotable y recuperación asistida del 2FA: ver [`laboratorio/v1.0-rotacion-totp.md`](laboratorio/v1.0-rotacion-totp.md) y [`laboratorio/v1.0-recuperacion-2fa.md`](laboratorio/v1.0-recuperacion-2fa.md)) y la **demo de 24 h**, con ataques y defensas en [`laboratorio/v1.0-demo.md`](laboratorio/v1.0-demo.md). El escaneo ZAP y lo que destapó están en [`laboratorio/v1.0-zap.md`](laboratorio/v1.0-zap.md).
 
 ### 1. Preparar y probar la demo
 

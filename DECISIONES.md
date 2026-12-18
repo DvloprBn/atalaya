@@ -150,3 +150,10 @@
 - **Datos de ejemplo** descargables desde «Mis archivos»: `scripts/preparar-ejemplos.sh` los genera (deterministas) en `web/public/ejemplos/` (no se versionan); `web/Dockerfile` no construye sin ellos.
 - **Fuera de alcance de hoy:** las invitaciones de dvlopr-bn para mostrar admin y roles (§6) viven en dvlopr-bn y se hacen al desplegar.
 - **Corrección encontrada en el camino (S-2):** desde que la CSP la pone Next, `/api/*` iba sin CSP y el smoke del CI fallaba; Caddy pone ahora `default-src 'none'; frame-ancestors 'none'` en `/api/*` y el smoke comprueba ambas.
+
+## 2026-12-18 — Demo público (dueño, «sí» al plan propuesto)
+
+- **En público, solo invitado:** «Entrar como invitado» de un clic, sin registro, sin subidas, sin correo; datos de ejemplo por el worker de siempre. Sustituye lo anotado el mismo día en dvlopr-bn («a solicitud, cada quien crea su cuenta») para Atalaya.
+- Invitado: `is_guest`, cerrado por defecto, vida 2 h. Límites: 3 nuevos por IP/hora, 30 vivos, 60 nuevos/hora en total, 6 análisis por invitado, 200 al día entre invitados.
+- Servidor actual del portafolio, `atalaya.dvloprbn.dev`, `noindex`, sin CDN delante. El super en producción queda pendiente explícito.
+- Orden: cerrar v1.0 (ZAP, H-3) → v1.1 invitado → revisión de seguridad y ZAP → memoria y aislamiento → video → desplegar con visto bueno aparte.

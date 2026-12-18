@@ -2,26 +2,25 @@
 
 > **Cómo leerlo:** el ESTADO VIVO es lo único vigente y se **reescribe** al cerrar cada sesión; el Historial solo suma filas. Pendientes en [`PENDIENTES.md`](PENDIENTES.md), decisiones en [`DECISIONES.md`](DECISIONES.md), plan en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md).
 
-Última actualización: **2026-11-20** (cierre de la tarde: demo de 24 h hecha; falta ZAP)
+Última actualización: **2026-12-18** (ZAP y H-3 en local; falta comitear y el PR)
 
 ---
 
 ## 1. Dónde estamos
-### ESTADO VIVO (único vigente) — reescrito 2026-11-20 (cierre de la tarde)
+### ESTADO VIVO (único vigente) — reescrito 2026-12-18
 
-**Situación:** v1.0 casi completa en `fase/v1.0-produccion` (la demo de 24 h está hecha y verificada; **falta ZAP**). `main` sigue en v0.12. El PR y el CI de la rama se abren al terminar la fase.
-**Hecho hoy:** producción endurecida y 2FA (S-1 a S-5, S-8 a S-10; commits de la mañana) y la **demo de 24 h**: `DEMO_MODE`, `users.expires_at` (vencida = desactivada), tope global de 50 cuentas con candado, cupos de 24 h (20 análisis y 30 subidas; borrar no devuelve), casilla `noRealData` exigida por la API, barrido de bytes y fila al arrancar y cada 15 min, aviso fijo con cuenta regresiva, datos de ejemplo descargables (`scripts/preparar-ejemplos.sh`), `docker-compose.demo.yml`, laboratorio `v1.0-demo.md` y capítulo v1.0. De paso: `/api/*` iba sin CSP desde S-2 (el smoke fallaba); Caddy pone ahora `default-src 'none'`.
-**Pruebas (2026-11-20):** API 372 (unitarias) · e2e 162 en modo normal y 9 de la demo (con falla sembrada detectada) · Chrome 42 + 1 de la demo · smoke en verde · worker 352 (sin cambios). **No verificado aún:** el CI de la rama (paso nuevo de la demo) y el contrato con `openapi-spec-validator` (no instalado aquí; los tipos sí se generan).
-**ZAP:** NO terminado. Se levantó el stack de producción desechable (`-p atalaya-prod`, ZAP fijado por digest `sha256:781a2bda…` en una red interna sin internet, sin privilegios; aislamiento comprobado) y se lanzó el escaneo de la API (contrato + sesión), pero se detuvo a los pocos minutos para cerrar la sesión: **0 informes, 0 hallazgos**. Stack, `secrets/` y `.env.prod` desmontados. Hay que repetirlo entero (≈ 20 min la API + ≈ 35 min el sitio).
-**Siguiente:** correr ZAP (API y sitio) y corregir lo que salga; luego el PR de la fase con su CI y el cierre de v1.0.
-**Bloqueos:** ninguno técnico. El dueño revisa el proceso humano de S-10 (S-18) y decide si deja el tope de 30 subidas/día (añadido de Claude).
-**Pendientes** (en `PENDIENTES.md`): S-6, S-11 a S-13, S-16 a S-20, H-1 a H-4, D-1 a D-4, P-1, P-2.
-**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` (tope en memoria, S-6). (2) Antes de una e2e, `docker compose up -d --build api worker`; tras cambiar dependencias, `--renew-anon-volumes`. (3) La demo se prueba con `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d api` (cuentas de 90 s, tope de 3) y se vuelve al modo normal con `docker compose up -d api`; la e2e de la demo se omite sola sin `DEMO_MODE`. (4) Antes de construir `web` hay que correr `scripts/preparar-ejemplos.sh` (el Dockerfile se niega sin los ejemplos). (5) En desarrollo el restablecimiento del 2FA se aplica a los 30 s; en una e2e el admin usa códigos de recuperación. (6) El stack de producción se prueba aparte (`-p atalaya-prod`, puerto 3090, `scripts/crear-secretos.sh`, un Mailpit desechable) y se desmonta con `down -v` y borrando `secrets/` y `.env.prod`.
+**Situación:** v1.0 en `fase/v1.0-produccion`, **con cambios sin comitear** (ZAP y H-3 hechos en local). `main` sigue en v0.12. Aprobado el demo público «solo invitado» (v1.1, `DECISIONES.md` 2026-12-18).
+**Hecho hoy:** ZAP de API y sitio, 0 fallas (`docs/laboratorio/v1.0-zap.md`); corregidos la contraseña en la URL sin JavaScript y el tipo de los errores de exportación; lint de la e2e del demo; `cross-spawn` y `filelock` al día; `scripts/probar-produccion.sh` y trabajo «produccion» en el CI.
+**Pruebas (2026-12-18):** API 372 · worker 353 · e2e 162 + 9 de la demo · Chrome 44 + 1 de la demo · smoke, permisos del worker y producción desechable en verde. **No verificado:** el CI de la rama (incluye el trabajo nuevo y la validación del contrato).
+**Siguiente:** commits, push, PR con CI y cierre de v1.0 (con el visto bueno del dueño); después v1.1, modo invitado.
+**Antes de publicar:** límites por IP detrás de los dos Caddy, topes de memoria y medir el pico, super en producción.
+**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6). (2) Antes de una e2e, `docker compose up -d --build api worker`. (3) Demo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d api`. (4) Antes de construir `web`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`.
 
 ## Historial
 
 | Fecha | Qué |
 |---|---|
+| 2026-12-18 | ZAP (API y sitio, 0 fallas), dos correcciones, H-3 (producción desechable y CI) y aprobado el demo «solo invitado». Sin comitear. |
 | 2026-11-20 | Demo de 24 h construida y verificada en `fase/v1.0-produccion` (API 372, e2e 162 + 9 de la demo, Chrome 42 + 1, smoke en verde): `expires_at`, vencida = desactivada, tope global con candado, cupos de 24 h, casilla en la API, barrido, aviso fijo y datos de ejemplo; `/api/*` sin CSP desde S-2, corregido. ZAP se lanzó y se detuvo sin resultados (stack desechable desmontado): queda por repetir. Lección 267 en la Biblioteca. |
 | 2026-11-20 | v1.0 a medias en `fase/v1.0-produccion` (subida a `origin` en el cierre): compose de producción y secretos (S-1, S-3–S-5), contraseñas comunes (S-8), CSP con nonce en bloqueo (S-2), rotación de la llave del 2FA con ensayo en vivo sobre 63 filas (S-9) y recuperación asistida decidida por el dueño (S-10). API 350, e2e 162, Chrome 42. Hallazgos propios corregidos: la API arrancaba muda con la llave equivocada (ahora avisa), una base falsa que no podía detectar la falta del «compara y cambia», y un pendiente sin cubrir (la persona que recupera su teléfono antes de las 48 h). |
 | 2026-11-19 | Cierre de sesión: ESTADO VIVO acortado (el detalle de v0.12 bajó a `docs/historial/`), lección 265 en la Biblioteca (proceso hijo con topes, fallas sembradas, CI ≠ local, volumen anónimo, `overrides`, comprobar `gh`). |
