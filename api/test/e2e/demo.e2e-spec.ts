@@ -103,9 +103,15 @@ describe.skipIf(!demo.enabled)('v1.0 · demo de 24 h (sistema vivo)', () => {
     const kept = await user.post('/api/analyses', { uploadId: up.body.id });
     expect(kept.status).toBe(202);
     let a20 = kept.body;
-    for (let i = 0; i < 60 && a20.status !== 'awaiting_mapping'; i++) (await sleep(400), (a20 = (await user.get(`/api/analyses/${a20.id}`)).body));
+    for (let i = 0; i < 60 && a20.status !== 'awaiting_mapping'; i++) {
+      await sleep(400);
+      a20 = (await user.get(`/api/analyses/${a20.id}`)).body;
+    }
     await user.put(`/api/analyses/${a20.id}/mapping`, a20.preview.suggested);
-    for (let i = 0; i < 60 && !['done', 'failed'].includes(a20.status); i++) (await sleep(400), (a20 = (await user.get(`/api/analyses/${a20.id}`)).body));
+    for (let i = 0; i < 60 && !['done', 'failed'].includes(a20.status); i++) {
+      await sleep(400);
+      a20 = (await user.get(`/api/analyses/${a20.id}`)).body;
+    }
     expect(a20.status).toBe('done');
 
     const over = await user.post('/api/analyses', { uploadId: up.body.id });
