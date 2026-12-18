@@ -18,6 +18,9 @@
 | S-19 | **Demo: invitaciones de dvlopr-bn** para mostrar admin y roles (§6 del plan: credenciales cifradas y con vigencia, nunca a un visitante anónimo). Vive en dvlopr-bn; en Atalaya basta con que el admin cree cuentas (ya nacen con vigencia en la demo). | Claude | Al desplegar la demo |
 | S-20 | **Demo: el tope global se puede agotar a propósito** (50 correos válidos dejan la demo llena 24 h; ver `docs/laboratorio/v1.0-demo.md` §D). Es negación de servicio de la demo, no de datos. Si pasa con tráfico real: bajar la vida, subir el tope o pedir algo más que un correo. | Dueño (decidir si pasa) | Con tráfico real |
 | S-6 | El tope de peticiones vive en la memoria del proceso: basta con una instancia, pero con varias habría que pasarlo a Redis. Efecto práctico hoy: la suite e2e cabe una vez cada 15 min (o reiniciando la API). | Claude | v1.0 (con 1 instancia no cambia nada; se decide al saber cuántas habrá) |
+| S-21 | **Antes de publicar:** con el Caddy del portafolio delante, la API vería una sola IP y los límites por IP serían globales. Que el Caddy de Atalaya confíe solo en el otro y probarlo con dos IP (fuente: plan del demo, 2026-12-18). | Claude | v1.1 |
+| S-22 | **Antes de publicar:** solo el worker tiene tope de memoria. Poner topes a todos y medir el pico (50 mil filas y PDF hostil); criterio ≤ 600 MiB. | Claude | v1.1 |
+| S-23 | La producción no siembra la cuenta super (el compose solo migra). La regla de la raíz la pide en todo proyecto; con «solo invitado» no hace falta exponer un admin. | Claude (propone) | v1.1 |
 
 ## Herramientas
 
