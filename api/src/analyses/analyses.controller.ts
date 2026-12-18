@@ -47,7 +47,6 @@ export class AnalysesController {
   // Se entrega como ADJUNTO y con `nosniff`: el navegador lo descarga, no lo interpreta. El nombre lo genera el
   // servidor (nunca sale de lo que escribió la persona). El BOM y el anti-fórmulas ya los puso el worker al escribirlo.
   @Get(':id/export/:kind')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('Cache-Control', 'no-store')
   async exportFile(
@@ -56,7 +55,9 @@ export class AnalysesController {
     @Param('kind', new ParseEnumPipe(RESULT_KINDS)) kind: ResultKind,
   ) {
     const file = await this.analyses.exportFile(user, id, kind);
+    // El tipo va aquí y no en un @Header: así un 404 o 409 sale como JSON, no etiquetado como CSV.
     return new StreamableFile(file.stream, {
+      type: 'text/csv; charset=utf-8',
       length: file.size,
       disposition: `attachment; filename="atalaya-${id.slice(0, 8)}-${kind}.csv"`,
     });
