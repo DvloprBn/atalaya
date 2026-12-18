@@ -58,7 +58,7 @@ export default function AdminPage() {
 
       <section className="card stack" aria-labelledby="invitar">
       <h2 id="invitar">Invitar a una persona</h2>
-      <form onSubmit={create.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
+      <form method="post" onSubmit={create.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
         <label>
           Correo <input name="email" type="email" required maxLength={254} />
         </label>{' '}
@@ -79,7 +79,7 @@ export default function AdminPage() {
 
       <section className="card stack" aria-labelledby="cuentas">
       <h2 id="cuentas">Cuentas</h2>
-      <form onSubmit={(e) => (e.preventDefault(), void reload())} className="row" style={{ alignItems: 'flex-end' }}>
+      <form method="post" onSubmit={(e) => (e.preventDefault(), void reload())} className="row" style={{ alignItems: 'flex-end' }}>
         <label>
           Buscar por correo <input value={query} onChange={(e) => setQuery(e.target.value)} maxLength={100} />
         </label>{' '}

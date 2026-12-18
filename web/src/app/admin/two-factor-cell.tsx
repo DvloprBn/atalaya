@@ -46,7 +46,7 @@ export function TwoFactorCell({ user, onChanged }: { user: AdminUser; onChanged:
       {!open ? (
         <button className="secondary" onClick={() => setOpen(true)}>Restablecer 2FA…</button>
       ) : (
-        <form onSubmit={request.onSubmit} className="stack" aria-label={`Restablecer el 2FA de ${user.email}`}>
+        <form method="post" onSubmit={request.onSubmit} className="stack" aria-label={`Restablecer el 2FA de ${user.email}`}>
           <p className="muted">
             Solo si perdió el teléfono <strong>y</strong> sus códigos de recuperación, y verificaste que es la persona por un
             medio que ya conocías (no el que usó para pedirlo). Se aplica a las 48 h; a la persona le llega un correo para cancelarlo.

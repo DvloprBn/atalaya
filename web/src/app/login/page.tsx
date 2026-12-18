@@ -53,7 +53,7 @@ export default function LoginPage() {
           <p className="muted">Escribe el código de 6 dígitos de tu app de autenticación, o uno de tus códigos de recuperación.</p>
         </div>
         {/* `key`: sin ella React reutiliza el <input> del primer formulario y arrastra lo escrito (el correo). */}
-        <form key="paso-2" onSubmit={second.onSubmit} className="stack">
+        <form method="post" key="paso-2" onSubmit={second.onSubmit} className="stack">
           <label>
             Código
             <input name="code" required minLength={6} maxLength={32} autoComplete="one-time-code" autoFocus spellCheck={false} />
@@ -74,7 +74,7 @@ export default function LoginPage() {
         <h1>Iniciar sesión</h1>
         <p className="muted">Entra al observatorio de tu negocio.</p>
       </div>
-      <form key="paso-1" onSubmit={first.onSubmit} className="stack">
+      <form method="post" key="paso-1" onSubmit={first.onSubmit} className="stack">
         <label>
           Correo
           <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="tu@correo.com" />

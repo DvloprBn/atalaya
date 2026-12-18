@@ -36,7 +36,7 @@ export default function RegisterPage() {
           </p>
         )}
       </div>
-      <form onSubmit={onSubmit} className="stack">
+      <form method="post" onSubmit={onSubmit} className="stack">
         <label>
           Correo
           <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="tu@correo.com" />

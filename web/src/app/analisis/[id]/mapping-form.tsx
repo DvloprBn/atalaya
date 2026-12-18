@@ -43,7 +43,7 @@ export function MappingForm({ analysisId, kind, preview, onSaved }: { analysisId
   const rows = Math.max(0, ...preview.columns.map((c) => c.samples.length));
   return (
     <>
-      <form className="card stack" onSubmit={submit} aria-labelledby="mapeo">
+      <form method="post" className="card stack" onSubmit={submit} aria-labelledby="mapeo">
         <h2 id="mapeo">¿Qué columna es cada dato?</h2>
         <p className="muted">
           Encontramos {preview.rowCount.toLocaleString('es-MX')} filas y {preview.columns.length} columnas. Ya elegimos lo que nos

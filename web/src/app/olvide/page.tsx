@@ -16,7 +16,7 @@ export default function ForgotPasswordPage() {
         // Mismo mensaje exista o no la cuenta.
         <p role="status">{result.message}</p>
       ) : (
-        <form onSubmit={onSubmit} className="stack">
+        <form method="post" onSubmit={onSubmit} className="stack">
           <label>
             Correo
             <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="tu@correo.com" />

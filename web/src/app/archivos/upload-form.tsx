@@ -37,7 +37,7 @@ export function UploadForm({ onUploaded }: { onUploaded: () => void }) {
   }
 
   return (
-    <form className="card stack" onSubmit={submit} aria-labelledby="subir">
+    <form method="post" className="card stack" onSubmit={submit} aria-labelledby="subir">
       <h2 id="subir">Subir un archivo</h2>
       <p className="muted">
         CSV (UTF-8), Excel .xlsx sin macros, un CFDI 3.3 o 4.0 en .xml, un .zip de CFDI (cada parte, un .xml) o un PDF con

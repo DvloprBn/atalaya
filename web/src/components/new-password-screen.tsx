@@ -32,7 +32,7 @@ export function NewPasswordScreen(props: { endpoint: string; title: string; butt
           {result.message} <a href="/login">Iniciar sesión →</a>
         </p>
       ) : (
-        <form onSubmit={onSubmit} className="stack">
+        <form method="post" onSubmit={onSubmit} className="stack">
           <label>
             Contraseña nueva (mínimo 12 caracteres)
             <input name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" />

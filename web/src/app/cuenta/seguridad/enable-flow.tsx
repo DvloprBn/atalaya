@@ -41,7 +41,7 @@ export function EnableFlow({ onDone }: { onDone: () => void }) {
             <p className="muted">¿No puedes escanear? Escribe esta clave a mano:</p>
             <p className={styles.secret} aria-label="Clave para escribir a mano">{setup.secret}</p>
           </div>
-          <form onSubmit={confirm.onSubmit} className="stack">
+          <form method="post" onSubmit={confirm.onSubmit} className="stack">
             <p className="muted">2. Escribe el código de 6 dígitos que muestra la app para confirmar.</p>
             <label>
               Código de 6 dígitos
@@ -62,7 +62,7 @@ export function EnableFlow({ onDone }: { onDone: () => void }) {
         Además de tu contraseña, Atalaya pedirá un código que genera tu teléfono. Aunque alguien robe tu contraseña, no
         podrá entrar.
       </p>
-      <form onSubmit={start.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
+      <form method="post" onSubmit={start.onSubmit} className="row" style={{ alignItems: 'flex-end' }}>
         <label>
           Confirma tu contraseña
           <input name="password" type="password" required maxLength={128} autoComplete="current-password" />
