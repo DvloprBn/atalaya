@@ -996,3 +996,45 @@ El cupo diario es un `INCR` en Redis con vigencia de 24 h puesta **una sola vez*
 ### 5. Lo que NO hace
 
 No pide nada más que un correo, así que alguien con 50 correos válidos puede dejar la demo llena un día: es una negación de servicio de la demo, no un riesgo para los datos. Las organizaciones (varias personas sobre los datos de un negocio) quedan fuera, a propósito (§6 del plan).
+
+## Capítulo v1.1: entrar sin llamar a la puerta
+
+> Lo nuevo: el **modo invitado** del demo público (un clic, sin registro ni correo, con datos de ejemplo) y el arreglo de las **relecturas que se pisan** (P-3). Ataques y defensas en [`laboratorio/v1.1-invitado.md`](laboratorio/v1.1-invitado.md).
+
+### 1. Preparar y probar
+
+```bash
+docker compose exec api npx prisma migrate deploy                              # guest_accounts: users.is_guest, aditiva, con CHECK
+./scripts/preparar-ejemplos.sh                                                 # ahora también llena api/muestras/
+docker compose -f docker-compose.yml -f docker-compose.invitado.yml up -d api  # invitados de 120 s, tope de 3
+```
+
+Abre http://localhost:3070 y pulsa **Entrar como invitado**. Llegas a «Mis archivos» con 4 archivos que el worker revisa ante tus ojos. Analiza los gastos, mira el aviso de arriba y pulsa «Cerrar sesión»: tu cuenta vence en ese momento y, en menos de un minuto, ya no existe.
+
+### 2. La idea: una cuenta como cualquier otra, con menos puertas
+
+El invitado **no es un modo especial del código**: es una fila de `users` con `is_guest = true`, una sesión normal y subidas normales. Por eso todo lo que ya protegía a una cuenta (la guarda de cada petición, el 404 para lo ajeno, la cascada del barrido) le aplica sin escribir nada nuevo. Lo nuevo son **las puertas que se le cierran** (subir, 2FA, correo, cambio de rol) y **los topes** de su entrada.
+
+Lo más importante no está en TypeScript, está en la base:
+
+```sql
+-- api/prisma/migrations/20261218200000_guest_accounts/migration.sql
+CHECK (NOT "is_guest" OR ("password_hash" IS NULL AND "role_id" = 1 AND "expires_at" IS NOT NULL
+                          AND "email" ~ '^invitado-[0-9a-f]{32}@invitado\.invalid$'))
+```
+
+Si mañana un error de código intentara darle contraseña o rol de admin a un invitado, la base dice que no. **La regla vive donde no se puede saltar.**
+
+### 3. El ataque de la fase: lo que pasa cuando no hay ni un correo de por medio
+
+En v1.0 el freno más barato era el correo: crear 50 cuentas exigía 50 buzones. Aquí no hay correo, así que los topes cargan todo el peso: 3 por IP cada hora, 30 vivos, 60 por hora en total, 6 análisis por invitado y 200 al día entre todos. Fíjate en el orden dentro de `GuestService.enter`: primero se cuenta **con candado**, y el tope por hora se cobra **solo si hay lugar**; si no, la transacción se deshace y no nace nadie.
+
+Y una idea que sirve en cualquier proyecto: **el dominio `.invalid` está reservado** (RFC 2606) y nunca entrega. Un correo inventado con un dominio «normal» podría pertenecer, algún día, a alguien real.
+
+### 4. P-3: la red no promete el orden
+
+Dos lecturas en vuelo pueden volver al revés. Si la vieja llega al final, la pantalla muestra algo que el servidor ya no dice. El remedio cabe en 6 líneas (`web/src/lib/use-latest-read.ts`): cada lectura saca un turno y solo pinta si sigue siendo el último. La prueba no espera a tener mala suerte: **fabrica** el desorden reteniendo una respuesta hasta que pasó la siguiente.
+
+### 5. Lo que NO hace
+
+Un atacante con 20 IP puede llenar el demo durante una hora: es negación de servicio del demo, no riesgo para los datos (S-24). Los límites por IP todavía no saben que habrá un Caddy delante del de Atalaya (S-21): eso se resuelve antes de publicar.

@@ -3,6 +3,7 @@ import { createTransport, type Transporter } from 'nodemailer';
 import { loadEnv } from '../config/env.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { isUndeliverable } from '../guest/guest-email.js';
 import { EmailContent, renderEmail } from './email-template.js';
 
 const TICK_MS = 5_000;
@@ -33,6 +34,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
    * Acepta una transacción: así un correo y el dato que lo origina se guardan juntos o ninguno.
    */
   async enqueue(to: string, content: EmailContent, tx: Prisma.TransactionClient = this.prisma): Promise<void> {
+    // v1.1 · Segunda barrera: un invitado (`…@invitado.invalid`) nunca recibe correo, aunque algún camino lo pida.
+    // Se descarta en silencio hacia fuera (quien pidió el correo ve lo mismo de siempre) y se anota sin la dirección.
+    if (isUndeliverable(to)) return void this.log.warn('Correo a una dirección .invalid descartado');
     const mail = renderEmail(content, this.env.appOrigin);
     await tx.mailOutbox.create({ data: { toAddress: to, ...mail } });
   }

@@ -8,6 +8,7 @@ import { InsightsView } from './insights-view';
 import { MappingForm } from './mapping-form';
 import { ReportView } from './report-view';
 import { SessionProblem, useMe } from '@/lib/use-me';
+import { useLatestRead } from '@/lib/use-latest-read';
 
 const pollDelay = (tries: number) => Math.min(2000 * 1.5 ** tries, 8000); // retroceso: ver «Mis archivos»
 
@@ -20,11 +21,21 @@ export default function AnalysisPage() {
   const [missing, setMissing] = useState(false);
   const [tries, setTries] = useState(0);
 
+  // P-3 · Un sondeo pedido ANTES de guardar el mapeo puede llegar DESPUÉS y devolver la pantalla a «elige columnas»:
+  // solo vale la última lectura, y guardar el mapeo también saca turno (ver `saved`).
+  const begin = useLatestRead();
   const load = useCallback(async () => {
+    const isLatest = begin();
     const res = await api.get<Analysis>(`/api/analyses/${id}`);
+    if (!isLatest()) return;
     if (res.ok && res.data) setAnalysis(res.data);
     else if (res.status === 404) setMissing(true);
-  }, [id]);
+  }, [id, begin]);
+
+  function saved(next: Analysis) {
+    begin(); // toda lectura en vuelo es anterior a lo guardado: ya no cuenta
+    setAnalysis(next);
+  }
 
   useEffect(() => {
     if (user) void load();
@@ -75,7 +86,7 @@ export default function AnalysisPage() {
             </section>
           )}
           {analysis.status === 'awaiting_mapping' && analysis.preview && (
-            <MappingForm analysisId={analysis.id} kind={analysis.kind} preview={analysis.preview} onSaved={setAnalysis} />
+            <MappingForm analysisId={analysis.id} kind={analysis.kind} preview={analysis.preview} onSaved={saved} />
           )}
           {analysis.status === 'done' && analysis.report && <ReportView analysisId={analysis.id} report={analysis.report} />}
           {analysis.status === 'done' && analysis.insights && <InsightsView kind={analysis.kind} insights={analysis.insights} period={{ from: analysis.report?.dateFrom ?? null, to: analysis.report?.dateTo ?? null }} />}

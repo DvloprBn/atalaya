@@ -17,7 +17,8 @@ const BATCH = 100;
 @Injectable()
 export class DemoSweeper implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Demo');
-  private readonly config = loadEnv().demo;
+  // v1.1 · Barre también los invitados: la vida que manda es la del modo encendido (nunca están los dos).
+  private readonly config = loadEnv().demo ?? loadEnv().guest;
   private timer?: NodeJS.Timeout;
   private running = false;
 

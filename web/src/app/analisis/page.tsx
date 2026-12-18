@@ -7,6 +7,7 @@ import { type Analysis, type AnalysisPage, api, type UploadPage } from '@/lib/br
 import { when } from '@/lib/upload-view';
 import { Pager } from '../admin/seguridad/pager';
 import { SessionProblem, useMe } from '@/lib/use-me';
+import { useLatestRead } from '@/lib/use-latest-read';
 
 // Sondeo con retroceso (igual que «Mis archivos»): un sondeo fijo y rápido gastaría el tope de peticiones por IP.
 const pollDelay = (tries: number) => Math.min(2000 * 1.5 ** tries, 8000);
@@ -24,11 +25,16 @@ export default function AnalysesPage() {
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
 
+  // El sondeo y el cambio de página pueden cruzar sus lecturas: solo vale la última pedida (P-3). Las dos respuestas
+  // de una misma lectura comparten turno, así que la lista y los archivos aceptados nunca son de momentos distintos.
+  const begin = useLatestRead();
   const load = useCallback(async () => {
+    const isLatest = begin();
     const [a, u] = await Promise.all([api.get<AnalysisPage>(`/api/analyses?page=${page}`), api.get<UploadPage>('/api/uploads')]);
+    if (!isLatest()) return;
     if (a.ok && a.data) setData(a.data);
     if (u.ok && u.data) setAccepted(u.data.items.filter((x) => x.status === 'accepted'));
-  }, [page]);
+  }, [page, begin]);
 
   useEffect(() => {
     if (user) void load();
@@ -65,7 +71,7 @@ export default function AnalysesPage() {
         <h2 id="nuevo">Nuevo análisis</h2>
         <p className="muted">
           Elige un archivo ya aceptado. Primero verás una vista previa para decir qué columna es cada dato; después se limpia y
-          recibes un informe de calidad. Hasta 10 análisis por cuenta.
+          recibes un informe de calidad. {user.isGuest ? 'Como invitado tienes un cupo de análisis para toda la sesión.' : 'Hasta 10 análisis por cuenta.'}
         </p>
         {accepted.length === 0 ? (
           <p className="muted">

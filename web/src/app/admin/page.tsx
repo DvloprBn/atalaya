@@ -1,10 +1,11 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import type { components } from '@/lib/api-schema';
 import { api } from '@/lib/browser-api';
 import { SessionProblem, useMe } from '@/lib/use-me';
+import { useLatestRead } from '@/lib/use-latest-read';
 import { useForm } from '@/lib/use-form';
 import { UserRow } from './user-row';
 
@@ -24,13 +25,13 @@ export default function AdminPage() {
 
   // Siempre se vuelve a leer del servidor tras una acción: la pantalla nunca
   // muestra un cambio que el servidor no confirmó (lección 26).
-  // Dos acciones seguidas lanzan dos relecturas y la primera puede llegar al final: solo vale la última pedida.
-  const lastRead = useRef(0);
+  // Dos acciones seguidas lanzan dos relecturas y la primera puede llegar al final: solo vale la última pedida (P-3).
+  const begin = useLatestRead();
   const reload = useCallback(async (q = query) => {
-    const turn = ++lastRead.current;
+    const isLatest = begin();
     const res = await api.get<AdminUserPage>(`/api/admin/users?q=${encodeURIComponent(q)}`);
-    if (turn === lastRead.current && res.ok && res.data) setPage(res.data);
-  }, [query]);
+    if (isLatest() && res.ok && res.data) setPage(res.data);
+  }, [query, begin]);
 
   useEffect(() => {
     if (!me) return;

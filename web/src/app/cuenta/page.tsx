@@ -21,7 +21,7 @@ export default function AccountPage() {
           <h2 id="perfil">Perfil</h2>
           <dl className={styles.facts}>
             <dt>Correo</dt>
-            <dd>{user.email}</dd>
+            <dd>{user.isGuest ? <span className="muted">Sin correo: es una sesión de invitado.</span> : user.email}</dd>
             <dt>Rol</dt>
             <dd>
               {user.role.name} <span className="muted">(nivel {user.role.level} de 5)</span>

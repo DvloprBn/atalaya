@@ -32,8 +32,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * ¿Es esto la demo de 24 h? Y sus límites (v1.0)
-         * @description Público: el registro y la subida lo necesitan antes de tener cuenta. Sin demo, `enabled` es false y `limits` null. Nunca dice cuántas cuentas hay ni cuánto falta para llenar el tope global.
+         * ¿Es esto la demo de 24 h o el modo invitado? Y sus límites (v1.0, v1.1)
+         * @description Público: el registro, la entrada y la subida lo necesitan antes de tener cuenta. Sin demo, `enabled` es false y `limits` null; sin modo invitado, `guest.enabled` es false. Nunca dice cuántas cuentas o invitados hay ni cuánto falta para llenar un tope.
          */
         get: operations["getDemo"];
         put?: never;
@@ -57,7 +57,7 @@ export interface paths {
          * Pide crear una cuenta (manda un enlace de verificación)
          * @description Misma respuesta exista o no la cuenta. La cuenta NO se crea aquí: nace al abrir el enlace.
          *     Tope: 5 por IP cada 15 min. En la demo (v1.0), 503 si el tope global de cuentas de prueba está lleno
-         *     (no dice nada de ninguna cuenta).
+         *     (no dice nada de ninguna cuenta). En el modo invitado (v1.1) el registro público está cerrado: 404.
          */
         post: operations["register"];
         delete?: never;
@@ -77,7 +77,7 @@ export interface paths {
         put?: never;
         /**
          * Abre el enlace de registro y crea la cuenta (un solo uso)
-         * @description En la demo (v1.0) la cuenta nace con su fecha de borrado (`expiresAt`, 24 h). Si el tope global de cuentas de prueba está lleno, 503 y el enlace NO se gasta: sirve para reintentar mientras no venza.
+         * @description En la demo (v1.0) la cuenta nace con su fecha de borrado (`expiresAt`, 24 h). Si el tope global de cuentas de prueba está lleno, 503 y el enlace NO se gasta: sirve para reintentar mientras no venza. En el modo invitado (v1.1), 404 (registro cerrado).
          */
         post: operations["verifyEmail"];
         delete?: never;
@@ -100,6 +100,30 @@ export interface paths {
          * @description Mismo 401 para cuenta inexistente, contraseña mala, cuenta desactivada o bloqueada.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entra como invitado, sin registro (v1.1)
+         * @description Solo con el modo invitado encendido (sin él: 404). Sin cuerpo. Crea una cuenta de invitado que vive 2 horas,
+         *     sin contraseña ni correo real, con 4 archivos de ejemplo ya en cola para el worker, e inicia su sesión
+         *     (las mismas cookies que el login). Un invitado no puede subir archivos ni activar el 2FA; puede hacer hasta
+         *     6 análisis. Topes: 3 entradas por IP cada hora (429), y 30 invitados vivos o 60 nuevos por hora en total
+         *     (503, con un mensaje que no dice cuántos hay).
+         */
+        post: operations["enterAsGuest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -135,7 +159,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cierra la sesión (el acceso deja de servir al instante) */
+        /**
+         * Cierra la sesión (el acceso deja de servir al instante)
+         * @description Si la sesión es de un invitado (v1.1), su cuenta vence en ese momento y el barrido la borra con todo lo suyo.
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -226,7 +253,7 @@ export interface paths {
         /**
          * Empieza a activar el 2FA (pide la contraseña); devuelve el secreto y el QR
          * @description Re-autentica con la contraseña: una sesión robada no puede enlazar el autenticador del atacante.
-         *     409 también si la cuenta entra solo con Google y todavía no tiene contraseña.
+         *     409 también si la cuenta entra solo con Google y todavía no tiene contraseña. 403 si es de invitado (v1.1).
          *     El 2FA no queda activo hasta confirmarlo con un código en `/auth/2fa/enable`.
          */
         post: operations["twoFactorSetup"];
@@ -655,7 +682,7 @@ export interface paths {
         put?: never;
         /**
          * Sube un archivo (CSV, XLSX, un CFDI en XML, un ZIP de CFDI o un PDF con una tabla) y lo encola para su revisión
-         * @description multipart/form-data con UN campo `file` y, en la demo (v1.0), la casilla `noRealData=true` («Confirmo que no contiene datos reales de personas»), obligatoria (400 sin ella). En la demo, además, 30 subidas por cuenta cada 24 h (429; borrar un archivo no devuelve el cupo). Revisión en dos tiempos. **En la API, antes de guardar nada:** tamaño máximo 5 MB (413), tipo por la FIRMA de los primeros bytes y no por la extensión ni el Content-Type (415 si no es CSV, XLSX, XML, ZIP ni PDF, o si la firma no coincide con la extensión), nombre de archivo ignorado como ruta (se guarda con un nombre generado), y máximo 10 archivos por cuenta (409). Los `.xlsm`, `.xlsb`, `.xls` y cualquier otro formato con macros se rechazan con 415, igual que un PDF cifrado o con contenido activo visible en sus bytes (JavaScript, acciones de lanzamiento, archivos incrustados, XFA). **En el worker, ya encolado:** bomba zip (tamaño descomprimido y razón de compresión), demasiadas entradas, rango de hoja gigante, XML mal formado o con DOCTYPE (XXE), y que un `.xml` o cada entrada de un `.zip` sea de verdad un CFDI 3.3 o 4.0. **No se valida la firma ni el estatus del CFDI ante el SAT**: es analítica, no fiscal. Un PDF se abre en un proceso aparte con tope de tiempo y de memoria, y debe tener texto (no se hace OCR), máximo 50 páginas, ningún contenido activo y al menos una tabla. Responde 202: el resultado de la revisión profunda se consulta con `getUpload`.
+         * @description multipart/form-data con UN campo `file` y, en la demo (v1.0), la casilla `noRealData=true` («Confirmo que no contiene datos reales de personas»), obligatoria (400 sin ella). En la demo, además, 30 subidas por cuenta cada 24 h (429; borrar un archivo no devuelve el cupo). Un invitado (v1.1) no sube: 403. Revisión en dos tiempos. **En la API, antes de guardar nada:** tamaño máximo 5 MB (413), tipo por la FIRMA de los primeros bytes y no por la extensión ni el Content-Type (415 si no es CSV, XLSX, XML, ZIP ni PDF, o si la firma no coincide con la extensión), nombre de archivo ignorado como ruta (se guarda con un nombre generado), y máximo 10 archivos por cuenta (409). Los `.xlsm`, `.xlsb`, `.xls` y cualquier otro formato con macros se rechazan con 415, igual que un PDF cifrado o con contenido activo visible en sus bytes (JavaScript, acciones de lanzamiento, archivos incrustados, XFA). **En el worker, ya encolado:** bomba zip (tamaño descomprimido y razón de compresión), demasiadas entradas, rango de hoja gigante, XML mal formado o con DOCTYPE (XXE), y que un `.xml` o cada entrada de un `.zip` sea de verdad un CFDI 3.3 o 4.0. **No se valida la firma ni el estatus del CFDI ante el SAT**: es analítica, no fiscal. Un PDF se abre en un proceso aparte con tope de tiempo y de memoria, y debe tener texto (no se hace OCR), máximo 50 páginas, ningún contenido activo y al menos una tabla. Responde 202: el resultado de la revisión profunda se consulta con `getUpload`.
          */
         post: operations["createUpload"];
         delete?: never;
@@ -722,7 +749,7 @@ export interface paths {
         put?: never;
         /**
          * Empieza el análisis de un archivo mío ya aceptado
-         * @description Paso 1 de 2: el worker lee el archivo y devuelve una VISTA PREVIA (columnas, ejemplos y un mapeo sugerido); el análisis queda en `awaiting_mapping` hasta que la persona confirme las columnas con `putAnalysisMapping`. 404 si el archivo no existe O es de otra cuenta; 409 si el archivo no está `accepted` o si ya hay 10 análisis en la cuenta. En la demo (v1.0), 20 análisis por cuenta cada 24 h (429; borrar uno no devuelve el cupo).
+         * @description Paso 1 de 2: el worker lee el archivo y devuelve una VISTA PREVIA (columnas, ejemplos y un mapeo sugerido); el análisis queda en `awaiting_mapping` hasta que la persona confirme las columnas con `putAnalysisMapping`. 404 si el archivo no existe O es de otra cuenta; 409 si el archivo no está `accepted` o si ya hay 10 análisis en la cuenta. En la demo (v1.0), 20 análisis por cuenta cada 24 h (429; borrar uno no devuelve el cupo). Un invitado (v1.1), 6 en total, y entre todos los invitados 200 al día (429; borrar uno no devuelve el cupo).
          */
         post: operations["createAnalysis"];
         delete?: never;
@@ -869,9 +896,19 @@ export interface components {
              * @description v1.0 · Demo — cuándo se borra la cuenta con todo lo suyo. null = cuenta permanente.
              */
             expiresAt: string | null;
+            /** @description v1.1 · Cuenta de invitado: sin subidas, sin 2FA, sin correo; se borra en `expiresAt`. */
+            isGuest: boolean;
         };
         DemoInfo: {
             enabled: boolean;
+            /** @description v1.1 · El modo invitado: si está encendido, el registro público está cerrado. */
+            guest: {
+                enabled: boolean;
+                /** @description Vida de un invitado (0 sin modo invitado) */
+                accountHours: number;
+                /** @description Análisis que puede empezar un invitado (0 sin modo invitado) */
+                analyses: number;
+            };
             /** @description Vida de una cuenta de prueba (0 sin demo) */
             accountHours: number;
             limits: null | {
@@ -954,6 +991,8 @@ export interface components {
             role: components["schemas"]["Role"];
             /** @enum {string} */
             status: "active" | "invited" | "disabled";
+            /** @description v1.1 · Invitado: se puede desactivar, pero no cambiarle el rol (409). */
+            isGuest: boolean;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -1543,6 +1582,7 @@ export interface operations {
         responses: {
             200: components["responses"]["Message"];
             400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -1575,6 +1615,31 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    enterAsGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesión de invitado iniciada */
+            201: {
+                headers: {
+                    /** @description __Host-atalaya_access y __Secure-atalaya_refresh (httpOnly, Secure, SameSite=Strict) */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginSuccess"];
+                };
+            };
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     refresh: {
@@ -2214,6 +2279,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             409: components["responses"]["Error"];
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];

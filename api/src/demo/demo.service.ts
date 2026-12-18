@@ -6,6 +6,7 @@ import { loadEnv } from '../config/env.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MAX_BYTES, MAX_FILES_PER_ACCOUNT } from '../uploads/limits.js';
 import { RedisService } from '../redis/redis.service.js';
+import type { GuestInfo } from '../guest/guest.service.js';
 
 type Tx = Prisma.TransactionClient;
 export type QuotaKind = 'uploads' | 'analyses';
@@ -15,6 +16,8 @@ export interface DemoInfo {
   enabled: boolean;
   accountHours: number;
   limits: { files: number; megabytes: number; rows: number; uploadsPerDay: number; analysesPerDay: number } | null;
+  /** v1.1 · El modo invitado (lo arma GuestService; aquí solo se anuncia). */
+  guest: GuestInfo;
 }
 
 const ROWS = 50_000; // lo impone el worker (worker/atalaya_worker/limits.py, MAX_ROWS); aquí solo se anuncia
@@ -31,10 +34,11 @@ export class DemoService {
     return this.config !== null;
   }
 
-  info(): DemoInfo {
+  info(guest: GuestInfo): DemoInfo {
     const c = this.config;
-    if (!c) return { enabled: false, accountHours: 0, limits: null };
+    if (!c) return { enabled: false, accountHours: 0, limits: null, guest };
     return {
+      guest,
       enabled: true,
       accountHours: c.accountTtlS / 3600,
       limits: {
@@ -86,7 +90,7 @@ export class DemoService {
 
   /** Las vivas: las vencidas aún no barridas ya no ocupan lugar (no entran, y en minutos desaparecen). */
   private activeAccounts(tx: Tx): Promise<number> {
-    return tx.user.count({ where: { expiresAt: { gt: new Date() } } });
+    return tx.user.count({ where: { isGuest: false, expiresAt: { gt: new Date() } } }); // los invitados tienen su propio tope
   }
 
   private key(kind: QuotaKind, userId: string): string {

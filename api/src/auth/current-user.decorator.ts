@@ -7,6 +7,8 @@ export interface AuthUser {
   role: { name: string; level: number };
   /** v1.0 · Demo: cuándo se borra la cuenta. null = permanente. */
   expiresAt: Date | null;
+  /** v1.1 · Cuenta de invitado: no sube, no activa el 2FA, cupo de análisis propio. */
+  isGuest: boolean;
   sessionId: string;
 }
 

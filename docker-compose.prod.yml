@@ -61,6 +61,9 @@ services:
       # de prueba vivas; la vida de una cuenta (24 h) no se configura aquí: en producción es fija.
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_MAX_ACCOUNTS: ${DEMO_MAX_ACCOUNTS:-50}
+      # v1.1 · Modo invitado (DECISIONES.md, 2026-12-18): APAGADO salvo que se encienda a propósito. No convive con la
+      # demo: para el demo público, DEMO_MODE=false y GUEST_MODE=true (la API no arranca con los dos). Vida y topes fijos.
+      GUEST_MODE: ${GUEST_MODE:-false}
       # Google real (S-12): sin estas cinco (y el secreto oauth_client_secret), el login con Google queda apagado (404).
       OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:-}
       OAUTH_AUTH_URL: ${OAUTH_AUTH_URL:-}

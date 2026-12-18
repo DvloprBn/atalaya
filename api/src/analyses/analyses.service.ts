@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../auth/current-user.decorator.js';
 import { DemoService } from '../demo/demo.service.js';
+import { GuestService } from '../guest/guest.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
@@ -30,6 +31,7 @@ export class AnalysesService {
     private readonly redis: RedisService,
     private readonly results: ResultsStorage,
     private readonly demo: DemoService,
+    private readonly guest: GuestService,
   ) {}
 
   /** Paso 1: empieza el análisis de un archivo mío ya aceptado. El worker prepara la vista previa. */
@@ -41,10 +43,13 @@ export class AnalysesService {
 
     // Cupo de 24 h de la demo (20): borrar un análisis no lo devuelve. Si el análisis no llega a crearse, sí.
     await this.demo.consume('analyses', user.id);
+    // v1.1 · Invitado: 6 en su vida y 200 al día entre todos. Mismas reglas: borrar no devuelve; no crearse, sí.
+    await this.guest.consumeAnalysis(user);
     try {
       return await this.start(user, uploadId, kind);
     } catch (error) {
       await this.demo.refund('analyses', user.id);
+      await this.guest.refundAnalysis(user);
       throw error;
     }
   }

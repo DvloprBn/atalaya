@@ -48,7 +48,7 @@ export class AuthGuard implements CanActivate {
         expiresAt: { gt: new Date() },
         user: { disabledAt: null, ...notExpired() }, // v1.0: una cuenta de la demo vencida, como desactivada
       },
-      select: { user: { select: { id: true, email: true, expiresAt: true, role: { select: { name: true, level: true } } } } },
+      select: { user: { select: { id: true, email: true, expiresAt: true, isGuest: true, role: { select: { name: true, level: true } } } } },
     });
     if (!session) throw new UnauthorizedException();
 

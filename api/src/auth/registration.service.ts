@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { loadEnv } from '../config/env.js';
 import { DemoService } from '../demo/demo.service.js';
@@ -30,6 +30,7 @@ export class RegistrationService {
 
   /** Siempre termina igual hacia fuera; lo que pasó se le cuenta al dueño del correo, por correo. */
   async register(email: string, password: string): Promise<void> {
+    this.assertOpen();
     const problem = passwordProblem(password, email);
     if (problem) throw new BadRequestException(problem);
     // Demo llena: se dice de frente y antes de mandar un correo cuyo enlace no serviría. No revela nada de nadie.
@@ -58,6 +59,7 @@ export class RegistrationService {
 
   /** Abre un enlace de registro. false = inválido, vencido o ya usado (sin decir cuál). */
   async verify(token: string): Promise<boolean> {
+    this.assertOpen();
     try {
       return await this.prisma.$transaction(async (tx) => {
         const now = new Date();
@@ -93,5 +95,10 @@ export class RegistrationService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return true;
       throw error;
     }
+  }
+
+  /** v1.1 · Con el modo invitado, el registro público no existe (404, como una ruta que no está). */
+  private assertOpen(): void {
+    if (loadEnv().guest) throw new NotFoundException();
   }
 }

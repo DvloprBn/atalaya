@@ -40,6 +40,9 @@ model User {
   /// v1.0 · Demo: cuándo se borra la cuenta con todo lo suyo (alta + 24 h). null = permanente (fuera de la demo y
   /// cuentas sembradas). Pasada la fecha ya no entra, aunque el barrido de cada 15 min todavía no la haya borrado.
   expiresAt       DateTime?       @map("expires_at") @db.Timestamptz(3)
+  /// v1.1 · Cuenta de invitado: sin contraseña, rol usuario, correo `…@invitado.invalid` y con fecha de borrado
+  /// (CHECK en la base). No sube archivos, no activa el 2FA y nunca recibe correo.
+  isGuest         Boolean         @default(false) @map("is_guest")
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   sessions        Session[]
@@ -56,6 +59,7 @@ model User {
   twoFactorResetsRequested TwoFactorReset[] @relation("TwoFactorResetActor")
 
   @@index([expiresAt])
+  @@index([isGuest, expiresAt])
   @@map("users")
 }
 

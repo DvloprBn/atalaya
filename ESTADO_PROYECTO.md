@@ -2,24 +2,25 @@
 
 > **Cómo leerlo:** el ESTADO VIVO es lo único vigente y se **reescribe** al cerrar cada sesión; el Historial solo suma filas. Pendientes en [`PENDIENTES.md`](PENDIENTES.md), decisiones en [`DECISIONES.md`](DECISIONES.md), plan en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md).
 
-Última actualización: **2026-12-18** (v1.0 cerrada; sigue v1.1)
+Última actualización: **2026-12-18** (v1.1 construida en rama, sin commit)
 
 ---
 
 ## 1. Dónde estamos
 ### ESTADO VIVO (único vigente) — reescrito 2026-12-18
 
-**Situación:** **v1.0 cerrada:** PR #12 fusionado en `main` y etiqueta `v1.0` (en `44dc89d`), con el CI en verde. `main` sigue en v0.12. Aprobado el demo público «solo invitado» (v1.1, `DECISIONES.md` 2026-12-18).
-**Hecho hoy:** ZAP de API y sitio, 0 fallas (`docs/laboratorio/v1.0-zap.md`); corregidos la contraseña en la URL sin JavaScript y el tipo de los errores de exportación; lint de la e2e del demo; `cross-spawn` y `filelock` al día; `scripts/probar-produccion.sh` y trabajo «produccion» en el CI.
-**Pruebas (2026-12-18):** API 372 · worker 353 · e2e 162 + 9 de la demo · Chrome 44 + 1 de la demo · smoke, permisos del worker y producción desechable en verde. El CI del PR pasó los 6 trabajos, tras dos arreglos: el tope de peticiones entre suites (el CI reinicia la API) y una relectura vieja que pisaba a la nueva en `/admin` (P-3 cubre las demás pantallas).
-**Siguiente:** v1.1, modo invitado, en `fase/v1.1-invitado` (`DECISIONES.md` 2026-12-18; incluye P-3).
-**Antes de publicar:** límites por IP detrás de los dos Caddy, topes de memoria y medir el pico, super en producción.
-**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6). (2) Antes de una e2e, `docker compose up -d --build api worker`. (3) Demo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d api`. (4) Antes de construir `web`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`.
+**Situación:** v1.0 cerrada y fusionada en `main` (PR #12, etiqueta `v1.0`). **v1.1 construida y verificada** en `fase/v1.1-invitado`, **sin commit** (lo pide el dueño): modo invitado según `DECISIONES.md` 2026-12-18 (diseño anotado ese día) y P-3.
+**Hecho hoy (v1.1):** contrato 1.1.0 (`POST /auth/guest`, `isGuest`, `guest` en `/api/demo`); migración `20261218200000_guest_accounts` (columna, índice y 2 CHECK; aplicada en la base local); `api/src/guest/` (entrada con topes, muestras por el worker de siempre, cupos de análisis); registro y Google cerrados con el modo; subida y 2FA 403; correo `.invalid` descartado; salir = vencer; barrido también para invitados; admin marca invitados y no les cambia el rol; muestras en `api/muestras/` (`preparar-ejemplos.sh`) y en la imagen de producción; `docker-compose.invitado.yml`; paso en el CI; pantallas (botón, registro cerrado, aviso, archivos, seguridad, cuenta, admin); `useLatestRead` en 5 pantallas; laboratorio y capítulo v1.1.
+**Pruebas (2026-12-18):** API 391 · e2e 162 + 9 de la demo + 10 del invitado · Chrome 47 + 1 de la demo + 1 del invitado · fallas sembradas: barrera de subida del invitado y `useLatestRead` (las 3 de P-3 fallan sin él). Imagen `runtime` de la API construida con las muestras. **No corridos hoy:** worker (sin cambios), smoke y producción desechable.
+**Siguiente:** que el dueño revise y pida el commit → PR de v1.1 → revisión de seguridad y ZAP del modo invitado → memoria y aislamiento (S-21, S-22) → video → desplegar con visto bueno aparte.
+**Antes de publicar:** S-21 (límites por IP detrás de los dos Caddy), S-22 (topes de memoria y pico), S-23 (super en producción), S-24 (decidir si el demo llenable a propósito importa).
+**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6). (2) Antes de una e2e, `docker compose up -d --build api worker`. (3) Demo: `-f docker-compose.demo.yml`; invitado: `-f docker-compose.invitado.yml` (no juntos). (4) Antes de construir `web` o `api`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`. (6) Tras cambiar el schema, `npx prisma generate` también en el host (el typecheck lee `src/generated`).
 
 ## Historial
 
 | Fecha | Qué |
 |---|---|
+| 2026-12-18 | v1.1 construida en `fase/v1.1-invitado` (sin commit): modo invitado (contrato, migración con CHECK, `api/src/guest/`, puertas cerradas, cupos, barrido, pantallas, CI) y P-3 (`useLatestRead` + 3 pruebas deterministas). API 391, e2e del invitado 10, Chrome 47 + 1. |
 | 2026-12-18 | ZAP (API y sitio, 0 fallas), dos correcciones, H-3 (producción desechable y CI) y aprobado el demo «solo invitado». PR #12 fusionado y etiqueta `v1.0`. |
 | 2026-11-20 | Demo de 24 h construida y verificada en `fase/v1.0-produccion` (API 372, e2e 162 + 9 de la demo, Chrome 42 + 1, smoke en verde): `expires_at`, vencida = desactivada, tope global con candado, cupos de 24 h, casilla en la API, barrido, aviso fijo y datos de ejemplo; `/api/*` sin CSP desde S-2, corregido. ZAP se lanzó y se detuvo sin resultados (stack desechable desmontado): queda por repetir. Lección 267 en la Biblioteca. |
 | 2026-11-20 | v1.0 a medias en `fase/v1.0-produccion` (subida a `origin` en el cierre): compose de producción y secretos (S-1, S-3–S-5), contraseñas comunes (S-8), CSP con nonce en bloqueo (S-2), rotación de la llave del 2FA con ensayo en vivo sobre 63 filas (S-9) y recuperación asistida decidida por el dueño (S-10). API 350, e2e 162, Chrome 42. Hallazgos propios corregidos: la API arrancaba muda con la llave equivocada (ahora avisa), una base falsa que no podía detectar la falta del «compara y cambia», y un pendiente sin cubrir (la persona que recupera su teléfono antes de las 48 h). |

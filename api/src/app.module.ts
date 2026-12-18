@@ -6,6 +6,7 @@ import { AnalysesModule } from './analyses/analyses.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DemoModule } from './demo/demo.controller.js';
+import { GuestModule } from './guest/guest.controller.js';
 import { LoggingThrottlerGuard } from './security/logging-throttler.guard.js';
 import { SecurityModule } from './security/security.module.js';
 import { RolesGuard } from './common/auth/roles.guard.js';
@@ -29,6 +30,7 @@ import { UploadsModule } from './uploads/uploads.controller.js';
     MailModule,
     DemoModule,
     AuthModule,
+    GuestModule,
     AdminModule,
     UploadsModule,
     AnalysesModule,

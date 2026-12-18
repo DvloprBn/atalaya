@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthShell } from '@/components/auth-shell';
 import { GoogleButton } from '@/components/google-button';
+import { GuestButton, RegisterLink } from '@/components/guest-entry';
 import { api, type LoginResponse } from '@/lib/browser-api';
 import { useForm } from '@/lib/use-form';
 
@@ -88,9 +89,10 @@ export default function LoginPage() {
       </form>
       {googleError && <p role="alert">{googleError}</p>}
       <GoogleButton />
+      <GuestButton />
       <p className="row" style={{ justifyContent: 'space-between', fontSize: 14 }}>
         <a href="/olvide">¿Olvidaste tu contraseña?</a>
-        <a href="/registro">Crear una cuenta</a>
+        <RegisterLink>Crear una cuenta</RegisterLink>
       </p>
     </AuthShell>
   );

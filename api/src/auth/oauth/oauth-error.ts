@@ -9,7 +9,9 @@ export type OAuthErrorCode =
   | 'token_malformed' | 'token_alg' | 'token_kid' | 'token_key' | 'token_signature'
   | 'token_issuer' | 'token_audience' | 'token_expired' | 'token_iat' | 'token_nonce'
   | 'token_subject' | 'token_email' | 'email_unverified'
-  | 'account_denied';
+  | 'account_denied'
+  /** v1.1 · Modo invitado: Google no crea cuentas nuevas (las ya enlazadas sí entran). */
+  | 'registration_closed';
 
 export class OAuthError extends Error {
   constructor(readonly code: OAuthErrorCode) {

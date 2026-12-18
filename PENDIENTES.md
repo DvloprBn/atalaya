@@ -21,6 +21,7 @@
 | S-21 | **Antes de publicar:** con el Caddy del portafolio delante, la API vería una sola IP y los límites por IP serían globales. Que el Caddy de Atalaya confíe solo en el otro y probarlo con dos IP (fuente: plan del demo, 2026-12-18). | Claude | v1.1 |
 | S-22 | **Antes de publicar:** solo el worker tiene tope de memoria. Poner topes a todos y medir el pico (50 mil filas y PDF hostil); criterio ≤ 600 MiB. | Claude | v1.1 |
 | S-23 | La producción no siembra la cuenta super (el compose solo migra). La regla de la raíz la pide en todo proyecto; con «solo invitado» no hace falta exponer un admin. | Claude (propone) | v1.1 |
+| S-24 | **Modo invitado: el demo se puede llenar a propósito** (20 IP distintas ocupan los 30 lugares y el tope de 60 por hora; `docs/laboratorio/v1.1-invitado.md` §D). Negación de servicio del demo, no de datos. Si pasa con tráfico real: bajar la vida, pedir un reto antes de entrar o un tope por red (/24). | Dueño (decidir si pasa) | Con tráfico real |
 
 ## Herramientas
 
@@ -47,13 +48,13 @@
 |---|---|---|---|
 | P-1 | Una vez, 3 pruebas de `twofactor` fallaron en una corrida partida en dos y no reproduce. Sin explicar. | Claude | Si vuelve a salir |
 | P-2 | Una vez (CI del 2026-11-19, commit `9a9e4dc`) la API dejó de responder entre la semilla y el smoke: fallaron justo las 11 comprobaciones que pasan por ella. En 6 intentos aquí (uno con medio núcleo por contenedor) no se reprodujo; la siguiente corrida del CI pasó. El CI ya imprime, si algo falla, el estado de cada contenedor (salida, `OOMKilled`, reinicios) y el registro completo de la API: si vuelve, leerlo con `gh run view --log-failed`. | Claude | Si vuelve a salir |
-| P-3 | Las pantallas de archivos, análisis y seguridad de la cuenta releen con el mismo patrón que tenía `/admin` (una respuesta vieja puede pisar a la nueva). Revisarlas con prueba determinista, como la de `admin-flow`. Importa para el modo invitado, que vive en archivos y análisis. | Claude | v1.1 |
 
 ## Ideas sin fecha
 - Avisar en la pantalla de Cuenta cuando hubo un robo de sesión reciente (hoy solo llega el correo). Claude.
 - S-8 usa una lista **local y corta** de contraseñas comunes, no una de filtraciones reales. Si algún día se quiere la comparación completa: «Have I Been Pwned» por k-anonimato (se manda solo el inicio del hash), con un tercero de por medio. Claude.
 
 ## Cerrados
+- ~~P-3~~ (2026-12-18, rama `fase/v1.1-invitado`): ayudante `useLatestRead` en archivos, análisis, un análisis, seguridad y `/admin`; `web/test/relecturas.spec.ts` (3, deterministas, con falla sembrada). Seguridad sin prueba propia (ver laboratorio v1.1 §C).
 - ~~S-1, S-3, S-4, S-5~~ (2026-11-20, commit `88fe564`, rama `fase/v1.0-produccion`): `docker-compose.prod.yml` sin contraseñas en `environment`/`command` (secretos en `secrets/`, `scripts/arranque-prod.sh`, ACL de Redis con hashes generado en memoria, `POSTGRES_PASSWORD_FILE`); la API se niega a arrancar en producción con valores de ejemplo; imágenes por digest; imágenes de producción de API y web y todos los contenedores en solo lectura. Probado levantando el stack: recorrido de registro a exportación y ninguna contraseña en `docker inspect`.
 - ~~S-8~~ (2026-11-20, `c764973`): contraseñas comunes rechazadas en registro, restablecer e invitación (`passwordProblem()`); lista local (ver «Ideas»). e2e en las tres puertas.
 - ~~S-2~~ (2026-11-20, `43dd155`): CSP con nonce por petición desde `web/src/proxy.ts`; en bloqueo en producción (`CSP_ENFORCE=1`), solo reporte en desarrollo. Lo que falta de observar con tráfico real pasó a S-16.

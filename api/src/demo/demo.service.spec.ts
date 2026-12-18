@@ -30,7 +30,8 @@ describe('DemoService sin demo', () => {
     await service.consume('analyses', 'u1');
     expect(rawTx.$executeRaw).not.toHaveBeenCalled();
     expect(multi.incr).not.toHaveBeenCalled();
-    expect(service.info()).toEqual({ enabled: false, accountHours: 0, limits: null });
+    const guest = { enabled: false, accountHours: 0, analyses: 0 };
+    expect(service.info(guest)).toEqual({ enabled: false, accountHours: 0, limits: null, guest });
   });
 });
 
@@ -49,7 +50,8 @@ describe('DemoService con demo', () => {
     await expect(service.reserveSeat(tx)).rejects.toBeInstanceOf(ServiceUnavailableException);
     await expect(service.assertNotFull(tx)).rejects.toBeInstanceOf(ServiceUnavailableException);
     // Solo cuentan las VIVAS: una vencida aún sin barrer no ocupa lugar.
-    expect(rawTx.user.count).toHaveBeenCalledWith({ where: { expiresAt: { gt: expect.any(Date) } } });
+    // Y los invitados (v1.1) tampoco: tienen su propio tope.
+    expect(rawTx.user.count).toHaveBeenCalledWith({ where: { isGuest: false, expiresAt: { gt: expect.any(Date) } } });
   });
 
   it('con lugar, deja pasar', async () => {
@@ -77,7 +79,9 @@ describe('DemoService con demo', () => {
 
   it('/api/demo anuncia los límites sin decir cuántas cuentas hay', async () => {
     const { service } = await build({ DEMO_MODE: 'true' });
-    expect(service.info()).toEqual({
+    const guest = { enabled: false, accountHours: 0, analyses: 0 };
+    expect(service.info(guest)).toEqual({
+      guest,
       enabled: true,
       accountHours: 24,
       limits: { files: 10, megabytes: 5, rows: 50_000, uploadsPerDay: 30, analysesPerDay: 20 },
