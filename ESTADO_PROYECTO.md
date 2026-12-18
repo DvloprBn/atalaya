@@ -2,24 +2,26 @@
 
 > **Cómo leerlo:** el ESTADO VIVO es lo único vigente y se **reescribe** al cerrar cada sesión; el Historial solo suma filas. Pendientes en [`PENDIENTES.md`](PENDIENTES.md), decisiones en [`DECISIONES.md`](DECISIONES.md), plan en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md).
 
-Última actualización: **2026-12-18** (v1.1 construida en rama, sin commit)
+Última actualización: **2026-12-18** (v1.1 en PR #13 con la revisión de seguridad)
 
 ---
 
 ## 1. Dónde estamos
 ### ESTADO VIVO (único vigente) — reescrito 2026-12-18
 
-**Situación:** v1.0 cerrada y fusionada en `main` (PR #12, etiqueta `v1.0`). **v1.1 construida y verificada** en `fase/v1.1-invitado`, **sin commit** (lo pide el dueño): modo invitado según `DECISIONES.md` 2026-12-18 (diseño anotado ese día) y P-3.
-**Hecho hoy (v1.1):** contrato 1.1.0 (`POST /auth/guest`, `isGuest`, `guest` en `/api/demo`); migración `20261218200000_guest_accounts` (columna, índice y 2 CHECK; aplicada en la base local); `api/src/guest/` (entrada con topes, muestras por el worker de siempre, cupos de análisis); registro y Google cerrados con el modo; subida y 2FA 403; correo `.invalid` descartado; salir = vencer; barrido también para invitados; admin marca invitados y no les cambia el rol; muestras en `api/muestras/` (`preparar-ejemplos.sh`) y en la imagen de producción; `docker-compose.invitado.yml`; paso en el CI; pantallas (botón, registro cerrado, aviso, archivos, seguridad, cuenta, admin); `useLatestRead` en 5 pantallas; laboratorio y capítulo v1.1.
-**Pruebas (2026-12-18):** API 391 · e2e 162 + 9 de la demo + 10 del invitado · Chrome 47 + 1 de la demo + 1 del invitado · fallas sembradas: barrera de subida del invitado y `useLatestRead` (las 3 de P-3 fallan sin él). Imagen `runtime` de la API construida con las muestras. **No corridos hoy:** worker (sin cambios), smoke y producción desechable.
-**Siguiente:** que el dueño revise y pida el commit → PR de v1.1 → revisión de seguridad y ZAP del modo invitado → memoria y aislamiento (S-21, S-22) → video → desplegar con visto bueno aparte.
-**Antes de publicar:** S-21 (límites por IP detrás de los dos Caddy), S-22 (topes de memoria y pico), S-23 (super en producción), S-24 (decidir si el demo llenable a propósito importa).
-**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6). (2) Antes de una e2e, `docker compose up -d --build api worker`. (3) Demo: `-f docker-compose.demo.yml`; invitado: `-f docker-compose.invitado.yml` (no juntos). (4) Antes de construir `web` o `api`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`. (6) Tras cambiar el schema, `npx prisma generate` también en el host (el typecheck lee `src/generated`).
+**Situación:** v1.0 cerrada (`main`, etiqueta `v1.0`). **v1.1** (modo invitado + P-3) comiteada en `fase/v1.1-invitado` (`d14d9cf`), **PR #13 abierto con el CI 6/6 en verde, sin fusionar** (espera la revisión del dueño). La revisión de seguridad y sus arreglos van en el mismo PR (segundo commit).
+**Hecho después del PR:** revisión con `revisor-seguridad` y `atacante` (ninguno crítico ni alto) y 13 arreglos con su prueba (`docs/laboratorio/v1.1-invitado.md` §E). Entre ellos: el barrido atascado con el worker muerto (`store.py`), el refresh como `__Host-`, el tope IPv6 por /64, el origen antes del tope, desactivar libera el lugar, la sesión huérfana, el tope de la bitácora CSP y `X-Robots-Tag`. ZAP de v1.1 en producción desechable, sin fallas (`docs/laboratorio/v1.1-zap.md`). S-25 nuevo (transferencia sin tope).
+**Pruebas (2026-12-18, tras los arreglos):** API 401 · e2e 166 (normal) + 12 del invitado · Chrome 47 + 1 del invitado · worker 353 + ruff · smoke y build del front en verde. Fallas sembradas confirmadas: E1, E2, E4, E5, E6 y E7 fallan sin su arreglo.
+**Siguiente:** el dueño revisa el PR #13 → fusionar y etiqueta `v1.1` → S-21, S-22, S-25 → video → desplegar con visto bueno aparte.
+**Antes de publicar:** S-21 (IP real detrás de los dos Caddy; IPv6), S-22 (topes de memoria y pico), S-25 (transferencia de `/ejemplos` y exportaciones).
+**Ojo al probar:** (1) entre dos corridas completas, `docker compose restart api` y **esperar `/api/health`** (tope en memoria, S-6); el tope de invitados es por hora: si da 429 o 503, reiniciar la API y borrar `atalaya:guest:new:*` del Redis local. (2) La API de desarrollo monta `api/` y recompila sola: una falla sembrada que **no compila** deja corriendo el código anterior (confirmarla con un `curl` antes de la prueba). (3) Demo: `-f docker-compose.demo.yml`; invitado: `-f docker-compose.invitado.yml` (no juntos). (4) Antes de construir `web` o `api`, `scripts/preparar-ejemplos.sh`. (5) `npm audit fix --omit=dev` borra las dependencias de desarrollo: seguir con `npm ci`. (6) Tras cambiar el schema, `npx prisma generate` también en el host.
 
 ## Historial
 
 | Fecha | Qué |
 |---|---|
+| 2026-12-18 | Revisión de seguridad de v1.1 (revisor + atacante, nada crítico ni alto): 13 arreglos con prueba, refresh `__Host-`, tope IPv6 /64, barrido atascado corregido en el worker; ZAP sin fallas; S-25. API 401, e2e 166 + 12, Chrome 47 + 1, worker 353. Comiteada y subida al PR #13. |
+| 2026-12-18 | v1.1 comiteada (`d14d9cf`), subida y PR #13 con el CI 6/6 en verde; sin fusionar. |
 | 2026-12-18 | v1.1 construida en `fase/v1.1-invitado` (sin commit): modo invitado (contrato, migración con CHECK, `api/src/guest/`, puertas cerradas, cupos, barrido, pantallas, CI) y P-3 (`useLatestRead` + 3 pruebas deterministas). API 391, e2e del invitado 10, Chrome 47 + 1. |
 | 2026-12-18 | ZAP (API y sitio, 0 fallas), dos correcciones, H-3 (producción desechable y CI) y aprobado el demo «solo invitado». PR #12 fusionado y etiqueta `v1.0`. |
 | 2026-11-20 | Demo de 24 h construida y verificada en `fase/v1.0-produccion` (API 372, e2e 162 + 9 de la demo, Chrome 42 + 1, smoke en verde): `expires_at`, vencida = desactivada, tope global con candado, cupos de 24 h, casilla en la API, barrido, aviso fijo y datos de ejemplo; `/api/*` sin CSP desde S-2, corregido. ZAP se lanzó y se detuvo sin resultados (stack desechable desmontado): queda por repetir. Lección 267 en la Biblioteca. |

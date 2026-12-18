@@ -20,6 +20,11 @@ export interface EventInput {
   detail?: string;
   /** Tipos ruidosos (tope, CSP): un mismo hecho desde un mismo lugar se escribe una vez por minuto. */
   dedupe?: boolean;
+  /**
+   * v1.1 · Máximo de renglones de este tipo por minuto y origen, CUALQUIERA que sea el detalle. El dedupe solo junta
+   * detalles iguales; quien manda el reporte CSP elige el detalle (el host), así que variándolo lo esquivaba.
+   */
+  capPerMinute?: number;
 }
 
 const RETENTION_DAYS = 90;
@@ -58,6 +63,7 @@ export class SecurityLog implements OnModuleInit, OnModuleDestroy {
       const ipHash = hashIp(input.ip, this.key);
       const detail = clip(input.detail, 120);
       if (input.dedupe && !(await this.firstThisMinute(type, ipHash, detail))) return;
+      if (input.capPerMinute && !(await this.underCap(type, ipHash, input.capPerMinute))) return;
       await this.prisma.securityEvent.create({ data: { type, userId: input.userId ?? null, ipHash, detail } });
     } catch (error) {
       this.log.error(`no se pudo registrar ${type}: ${error instanceof Error ? error.name : 'error'}`);
@@ -68,6 +74,13 @@ export class SecurityLog implements OnModuleInit, OnModuleDestroy {
   private async firstThisMinute(type: string, ipHash: string | null, detail: string | null): Promise<boolean> {
     const key = `atalaya:sec-dedupe:${type}:${ipHash ?? '-'}:${detail ?? '-'}`;
     return (await this.redis.client.set(key, '1', 'EX', DEDUPE_TTL_S, 'NX')) === 'OK';
+  }
+
+  /** INCR con vigencia puesta una vez (NX): la ventana es el minuto que empezó con el primer renglón. */
+  private async underCap(type: string, ipHash: string | null, cap: number): Promise<boolean> {
+    const key = `atalaya:sec-cap:${type}:${ipHash ?? '-'}`;
+    const [[, count]] = (await this.redis.client.multi().incr(key).expire(key, DEDUPE_TTL_S, 'NX').exec()) as [[null, number]];
+    return count <= cap;
   }
 
   /** Público para las pruebas: borra lo que pasó el tiempo de retención. */

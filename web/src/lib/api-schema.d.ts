@@ -1605,7 +1605,7 @@ export interface operations {
              */
             200: {
                 headers: {
-                    /** @description Solo sin 2FA: __Host-atalaya_access y __Secure-atalaya_refresh (httpOnly, Secure, SameSite=Strict) */
+                    /** @description Solo sin 2FA: __Host-atalaya_access y __Host-atalaya_refresh (httpOnly, Secure, SameSite=Strict) */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -1629,7 +1629,7 @@ export interface operations {
             /** @description Sesión de invitado iniciada */
             201: {
                 headers: {
-                    /** @description __Host-atalaya_access y __Secure-atalaya_refresh (httpOnly, Secure, SameSite=Strict) */
+                    /** @description __Host-atalaya_access y __Host-atalaya_refresh (httpOnly, Secure, SameSite=Strict) */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

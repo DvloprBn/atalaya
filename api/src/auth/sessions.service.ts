@@ -81,14 +81,16 @@ export class SessionsService {
       select: { sessionId: true, session: { select: { userId: true, user: { select: { isGuest: true } } } } },
     });
     if (!token) return;
-    await this.revoke(token.sessionId, reason);
-    if (token.session.user.isGuest) {
+    // Juntas o ninguna: una sesión cerrada con la cuenta de invitado aún viva ocuparía su lugar 2 h sin dueño.
+    await this.prisma.$transaction(async (tx) => {
+      await this.revoke(token.sessionId, reason, tx);
+      if (!token.session.user.isGuest) return;
       // Condicionado a «sigue viva»: nunca mueve hacia adelante una fecha que ya pasó.
-      await this.prisma.user.updateMany({
+      await tx.user.updateMany({
         where: { id: token.session.userId, isGuest: true, expiresAt: { gt: new Date() } },
         data: { expiresAt: new Date() },
       });
-    }
+    });
   }
 
   async revoke(sessionId: string, reason: RevokeReason, tx: Tx = this.prisma): Promise<void> {

@@ -97,7 +97,7 @@ paths:
             Sesión iniciada (`user`, con cookies) o, si la cuenta tiene 2FA, un reto de un solo uso
             (`twoFactorRequired` + `challenge`) y NINGUNA cookie: la sesión nace en `/auth/2fa/verify`.
           headers:
-            Set-Cookie: { description: "Solo sin 2FA: __Host-atalaya_access y __Secure-atalaya_refresh (httpOnly, Secure, SameSite=Strict)", schema: { type: string } }
+            Set-Cookie: { description: "Solo sin 2FA: __Host-atalaya_access y __Host-atalaya_refresh (httpOnly, Secure, SameSite=Strict)", schema: { type: string } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LoginResponse" }
@@ -118,7 +118,7 @@ paths:
         "201":
           description: Sesión de invitado iniciada
           headers:
-            Set-Cookie: { description: "__Host-atalaya_access y __Secure-atalaya_refresh (httpOnly, Secure, SameSite=Strict)", schema: { type: string } }
+            Set-Cookie: { description: "__Host-atalaya_access y __Host-atalaya_refresh (httpOnly, Secure, SameSite=Strict)", schema: { type: string } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LoginSuccess" }

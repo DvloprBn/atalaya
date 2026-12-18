@@ -170,3 +170,14 @@
 - **Al salir** («Cerrar sesión»), la cuenta del invitado vence en ese momento y el barrido se la lleva con todo lo suyo (no hay forma de volver a entrar a ella). El barrido de la demo corre también con `GUEST_MODE`.
 - **Añadido de Claude:** `GET /api/demo` dice también si el modo invitado está encendido (la pantalla de entrada muestra el botón y esconde el registro) y la vida de un invitado, sin decir cuántos hay.
 - **P-3 en la misma fase:** un solo ayudante del frontend («solo vale la última lectura pedida») en archivos, análisis, un análisis, seguridad de la cuenta y `/admin`, con prueba determinista por pantalla (se retiene la respuesta vieja y se entrega al final).
+
+## 2026-12-18 — S-23 y S-24 (dueño, «haz como recomiendas»)
+
+- **S-23:** el demo público («solo invitado») **no siembra** la cuenta super. Si un día hace falta, se crea a mano desde el servidor. Excepción explícita a la regla de la raíz («usuario super en todo proyecto») para este despliegue.
+- **S-24:** el demo llenable a propósito **se acepta** (negación de servicio del demo, no de datos). Se reacciona solo si pasa con tráfico real (bajar la vida, reto antes de entrar o tope por red /24).
+
+## 2026-12-18 — Revisión de seguridad de v1.1 (Claude, dentro del «haz como recomiendas» del dueño)
+
+- **El refresh pasa a `__Host-` con `Path=/`** (antes `__Secure-` solo a `/api/auth`, decisión de v0.2): `__Secure-` admite `Domain=` y un subdominio hermano podía elegir la sesión de la víctima. Se cambia menos exposición por ruta por no poder ser plantada. Detalle: `docs/laboratorio/v1.1-invitado.md` §E2.
+- **Topes por IP: una IPv6 cuenta por su /64**, y la guarda de origen corre antes que el tope (§E3, §E4).
+- **Los 200 análisis del día gastables en una ráfaga** caen en S-24 (misma clase, misma decisión); no se cambió la cifra aprobada (§D).

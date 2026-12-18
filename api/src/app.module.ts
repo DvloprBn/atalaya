@@ -38,12 +38,13 @@ import { UploadsModule } from './uploads/uploads.controller.js';
   ],
   providers: [
     // Las guardas globales corren en ESTE orden:
-    // 1. tope (un atacante agota su cupo antes de poder probar nada),
-    // 2. origen (una petición de otro sitio no llega ni a leer la sesión),
+    // 1. origen (una petición de otro sitio no llega ni a leer la sesión; y va ANTES del tope, v1.1: si no, una
+    //    página ajena podía gastar el cupo por IP de quien la visita y dejarlo una hora sin entrar),
+    // 2. tope (un atacante agota su cupo antes de poder probar nada; curl no manda origen y sí cuenta),
     // 3. sesión (cerrado por defecto: sin @Public() hace falta sesión válida),
     // 4. nivel (@MinLevel: con sesión, pero sin el nivel, 403).
-    { provide: APP_GUARD, useClass: LoggingThrottlerGuard },
     { provide: APP_GUARD, useClass: OriginGuard },
+    { provide: APP_GUARD, useClass: LoggingThrottlerGuard },
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

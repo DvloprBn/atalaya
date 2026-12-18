@@ -12,7 +12,7 @@ const GUEST = { id: 'g1', isGuest: true };
 const NORMAL = { id: 'u1', isGuest: false };
 
 /** loadEnv guarda la configuración del proceso: cada caso carga el módulo de nuevo con su entorno. */
-async function build(env: Record<string, string>, opts: { live?: number; samplesFail?: boolean } = {}) {
+async function build(env: Record<string, string>, opts: { live?: number; samplesFail?: boolean; sessionFail?: boolean; deleteFail?: boolean } = {}) {
   vi.resetModules();
   for (const [k, v] of Object.entries({ ...BASE, ...env })) vi.stubEnv(k, v);
   const { GuestService } = await import('./guest.service.js');
@@ -26,9 +26,10 @@ async function build(env: Record<string, string>, opts: { live?: number; samples
   const tx = { $executeRaw: vi.fn(), user: { count: vi.fn().mockResolvedValue(opts.live ?? 0), create: vi.fn().mockResolvedValue(created) } };
   const prisma = {
     $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
-    user: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    user: { deleteMany: opts.deleteFail ? vi.fn().mockRejectedValue(new Error('base caída')) : vi.fn().mockResolvedValue({ count: 1 }) },
   };
-  const sessions = { start: vi.fn().mockResolvedValue({ access: 'a', refresh: 'r', accessMaxAgeMs: 1, refreshMaxAgeMs: 1 }) };
+  const tokens = { access: 'a', refresh: 'r', accessMaxAgeMs: 1, refreshMaxAgeMs: 1 };
+  const sessions = { start: opts.sessionFail ? vi.fn().mockRejectedValue(new Error('base caída')) : vi.fn().mockResolvedValue(tokens) };
   const samples = {
     giveTo: vi.fn(async (_id: string, written: string[]) => {
       written.push('k1');
@@ -89,7 +90,7 @@ describe('GuestService.enter', () => {
     expect(tx.user.create).not.toHaveBeenCalled();
     expect(multi.incr).not.toHaveBeenCalled();
     // Solo cuentan los invitados VIVOS (uno vencido y sin barrer no ocupa lugar).
-    expect(tx.user.count).toHaveBeenCalledWith({ where: { isGuest: true, expiresAt: { gt: expect.any(Date) } } });
+    expect(tx.user.count).toHaveBeenCalledWith({ where: { isGuest: true, disabledAt: null, expiresAt: { gt: expect.any(Date) } } });
   });
 
   it('el invitado 61 de la hora: 503 y no nace', async () => {
@@ -108,19 +109,38 @@ describe('GuestService.enter', () => {
     expect(samples.removeBytes).toHaveBeenCalledWith(['k1']);
     expect(sessions.start).not.toHaveBeenCalled();
   });
+
+  it('si falla la sesión, también se deshace (un invitado sin sesión ocuparía su lugar 2 h)', async () => {
+    const { service, prisma, samples } = await build({ GUEST_MODE: 'true' }, { sessionFail: true });
+    await expect(service.enter()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(prisma.user.deleteMany).toHaveBeenCalledWith({ where: { id: 'g1', isGuest: true } });
+    expect(samples.removeBytes).toHaveBeenCalledWith(['k1']);
+  });
+
+  it('si deshacer la cuenta falla, los bytes se borran igual y la respuesta sigue siendo 503', async () => {
+    const { service, samples } = await build({ GUEST_MODE: 'true' }, { samplesFail: true, deleteFail: true });
+    await expect(service.enter()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(samples.removeBytes).toHaveBeenCalledWith(['k1']);
+  });
+
+  it('un invitado desactivado por el admin no cuenta como lugar ocupado', async () => {
+    const { service, tx } = await build({ GUEST_MODE: 'true' });
+    await service.enter();
+    expect(tx.user.count).toHaveBeenCalledWith({ where: expect.objectContaining({ isGuest: true, disabledAt: null }) });
+  });
 });
 
 describe('GuestService: cupos de análisis', () => {
   it('a una cuenta normal no le cobra nada', async () => {
     const { service, multi } = await build({ GUEST_MODE: 'true' });
-    await service.consumeAnalysis(NORMAL);
+    await expect(service.consumeAnalysis(NORMAL)).resolves.toBeNull();
     expect(multi.incr).not.toHaveBeenCalled();
   });
 
   it('el 6.º análisis del invitado pasa; el 7.º es 429; el contador vive lo que la cuenta', async () => {
     const { service, counts, multi } = await build({ GUEST_MODE: 'true' });
     counts.push(6, 1, 7);
-    await expect(service.consumeAnalysis(GUEST)).resolves.toBeUndefined();
+    await expect(service.consumeAnalysis(GUEST)).resolves.toMatchObject({ mineKey: 'atalaya:guest:analyses:g1' });
     const error = await service.consumeAnalysis(GUEST).catch((e: HttpException) => e);
     expect((error as HttpException).getStatus()).toBe(429);
     expect((error as HttpException).message).toContain('6 análisis');
@@ -135,13 +155,29 @@ describe('GuestService: cupos de análisis', () => {
     expect(redis.client.decr).toHaveBeenCalledWith('atalaya:guest:analyses:g1');
   });
 
-  it('devolver el cupo baja los dos contadores; a una cuenta normal, nada', async () => {
+  it('devolver el cupo baja los dos contadores que se cobraron; sin boleto (cuenta normal), nada', async () => {
     const { service, multi } = await build({ GUEST_MODE: 'true' });
-    await service.refundAnalysis(NORMAL);
+    await service.refundAnalysis(null);
     expect(multi.decr).not.toHaveBeenCalled();
-    await service.refundAnalysis(GUEST);
+    const ticket = await service.consumeAnalysis(GUEST);
+    await service.refundAnalysis(ticket);
     expect(multi.decr).toHaveBeenCalledWith('atalaya:guest:analyses:g1');
     expect(multi.decr).toHaveBeenCalledWith(expect.stringMatching(/^atalaya:guest:analyses-day:/));
+  });
+
+  it('cobrar a las 23:59:59 y devolver a las 00:00:00 (UTC) devuelve al día que cobró, no al nuevo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-18T23:59:59.900Z'));
+      const { service, multi } = await build({ GUEST_MODE: 'true' });
+      const ticket = await service.consumeAnalysis(GUEST);
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.100Z'));
+      await service.refundAnalysis(ticket);
+      expect(multi.decr).toHaveBeenCalledWith('atalaya:guest:analyses-day:2026-12-18');
+      expect(multi.decr).not.toHaveBeenCalledWith('atalaya:guest:analyses-day:2026-12-19');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('/api/demo anuncia el modo sin decir cuántos invitados hay', async () => {

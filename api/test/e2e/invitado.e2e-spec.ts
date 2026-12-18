@@ -19,6 +19,15 @@ function filesIn(dir: '/data/uploads'): Set<string> {
   return new Set(out.split('\n').filter(Boolean));
 }
 
+/** Milisegundos hasta que venza el PRIMER invitado vivo (Infinity si no hay): para no confundir «se liberó porque
+ * lo desactivé» con «se liberó porque venció justo entonces» (aquí viven 120 s). */
+function soonestExpiryMs(): number {
+  const q = "SELECT COALESCE(EXTRACT(EPOCH FROM min(expires_at) - now()) * 1000, -1) FROM users WHERE is_guest AND expires_at > now()";
+  const out = execFileSync('docker', ['compose', 'exec', '-T', 'db', 'sh', '-c', `psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "${q}"`], { cwd: REPO, encoding: 'utf8' });
+  const ms = Number(out.trim());
+  return ms < 0 ? Infinity : ms;
+}
+
 /** Entra como invitado; si está lleno (de corridas anteriores), espera a que venza alguno. */
 async function enterWhenRoom(): Promise<Browser> {
   for (let i = 0; i < 40; i++) {
@@ -130,6 +139,46 @@ describe.skipIf(!guest.enabled)('v1.1 · modo invitado (sistema vivo)', () => {
     expect((await mine[0].post('/api/auth/logout')).status).toBe(204);
     expect((await new Browser().post('/api/auth/guest')).status).toBe(201);
   });
+
+  it('lleno: el admin desactiva a un invitado y su lugar queda libre al instante', async () => {
+    const admin = await asAdmin();
+    let abuser: Browser | null = null;
+    for (let round = 0; round < 10; round++) {
+      // Llena; el ÚLTIMO que entra es el que se desactiva (el más nuevo, el que vence al final).
+      for (let i = 0; i < 4; i++) {
+        const browser = new Browser();
+        if ((await browser.post('/api/auth/guest')).status !== 201) break;
+        abuser = browser;
+      }
+      // Si alguien vence en los próximos 15 s, no se sabría si el lugar lo liberó desactivar o vencer: se espera.
+      if (abuser && soonestExpiryMs() >= 15_000) break;
+      await sleep(Math.min(soonestExpiryMs(), 60_000) + 500);
+    }
+    expect(abuser).not.toBeNull();
+    expect(soonestExpiryMs()).toBeGreaterThanOrEqual(15_000);
+    expect((await new Browser().post('/api/auth/guest')).status).toBe(503); // lleno, y nadie vence pronto
+    const abuserId = (await abuser!.get('/api/auth/me')).body.id;
+    expect((await admin.post(`/api/admin/users/${abuserId}/disable`)).status).toBe(200);
+    expect((await new Browser().post('/api/auth/guest')).status).toBe(201);
+  }, 220_000);
+
+  it('entrar como invitado desde un navegador con sesión cierra la sesión anterior (no queda huérfana)', async () => {
+    // Con una cuenta normal: su sesión dura 7 días, así que si el refresh viejo da 401 es porque se cerró, no porque
+    // haya vencido mientras se esperaba lugar (un invitado aquí vive 120 s).
+    const browser = new Browser();
+    expect((await browser.post('/api/auth/login', { email: 'usuario@example.com', password: 'TestOnly123!' })).status).toBe(200);
+    const old = browser.snapshot();
+    let status = 0;
+    for (let i = 0; i < 40 && status !== 201; i++) {
+      status = (await browser.post('/api/auth/guest')).status;
+      if (status !== 201) await sleep(5_000);
+    }
+    expect(status).toBe(201);
+    expect((await browser.get('/api/auth/me')).body.isGuest).toBe(true);
+    const leftover = new Browser();
+    old.forEach((v, k) => leftover.cookies.set(k, v));
+    expect((await leftover.post('/api/auth/refresh')).status).toBe(401); // la sesión normal ya no existe
+  }, 220_000);
 
   it('el barrido se lo lleva con todo lo suyo: la fila y los bytes del disco', async () => {
     const before = filesIn('/data/uploads');

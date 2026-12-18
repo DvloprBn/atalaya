@@ -52,8 +52,19 @@ export class DemoSweeper implements OnModuleInit, OnModuleDestroy {
         orderBy: { expiresAt: 'asc' },
         take: BATCH,
       });
-      for (const { id } of expired) if (await this.deleteAccount(id, now)) deleted++;
+      let failed = 0;
+      for (const { id } of expired) {
+        // v1.1 · Una cuenta que falla no detiene a las demás (antes abortaba el lote y, por ir primero en el orden,
+        // lo abortaba en cada vuelta).
+        try {
+          if (await this.deleteAccount(id, now)) deleted++;
+        } catch (error) {
+          failed++;
+          this.log.error(`No se pudo borrar una cuenta vencida (${error instanceof Error ? error.name : 'error'}); se reintenta.`);
+        }
+      }
       if (deleted > 0) this.log.log(`Barrido de la demo: ${deleted} cuenta(s) vencida(s) borrada(s).`);
+      if (failed > 0) this.log.warn(`Barrido de la demo: ${failed} cuenta(s) quedan para la próxima vuelta.`);
     } catch {
       // Sin datos de cuentas en el log. Nada queda a medias que la próxima vuelta no pueda terminar.
       this.log.error('Falló el barrido de la demo; se reintenta en la próxima vuelta.');

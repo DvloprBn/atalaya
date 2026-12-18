@@ -156,11 +156,11 @@ La migración (`prisma/migrations/…_auth/migration.sql`) termina con **SQL esc
 |---|---|---|
 | Qué es | JWT firmado (HS256) | 43 caracteres al azar (opaco) |
 | Dura | 10 minutos | Hasta que se use (una vez); la sesión, 7 días |
-| Viaja | En cada petición a `/api` | Solo a `/api/auth` |
-| Cookie | `__Host-atalaya_access` | `__Secure-atalaya_refresh` |
+| Viaja | En cada petición a `/api` | A todo el sitio (hasta v1.0, solo a `/api/auth`: ver v1.1, M-3) |
+| Cookie | `__Host-atalaya_access` | `__Host-atalaya_refresh` |
 | En la base | Nada (solo su sesión) | Su SHA-256 |
 
-¿Por qué dos? El de acceso viaja mucho, así que dura poco. El de refresh casi no viaja, y gracias a él la persona no escribe su contraseña cada 10 minutos.
+¿Por qué dos? El de acceso viaja mucho, así que dura poco. El de refresh no sirve sin su sesión en la base y se gasta al usarse, y gracias a él la persona no escribe su contraseña cada 10 minutos.
 
 ### 4. Recorrido: registrarse
 
@@ -1038,3 +1038,12 @@ Dos lecturas en vuelo pueden volver al revés. Si la vieja llega al final, la pa
 ### 5. Lo que NO hace
 
 Un atacante con 20 IP puede llenar el demo durante una hora: es negación de servicio del demo, no riesgo para los datos (S-24). Los límites por IP todavía no saben que habrá un Caddy delante del de Atalaya (S-21): eso se resuelve antes de publicar.
+
+### 6. Lo que encontró la revisión (y una cookie que se diseñó mal en v0.2)
+
+Dos revisiones independientes atacaron el modo invitado (`docs/laboratorio/v1.1-invitado.md` §E). Lo más instructivo:
+
+- **`__Secure-` no es `__Host-`.** En v0.2 el refresh viajaba solo a `/api/auth` con el prefijo `__Secure-`, que exige HTTPS pero **admite `Domain=`**. Un subdominio hermano podía plantar su propio refresh con una ruta más larga; el navegador manda primero la de ruta más larga y el servidor se queda con la primera. Resultado: la víctima en la sesión del atacante. Ahora las dos cookies son `__Host-`. Moraleja: un mecanismo de seguridad hay que leerlo entero (qué impide **y qué no**), no por su nombre.
+- **Una IPv6 no es una persona.** A un cliente le dan una red /64 entera: contar «por IP» con IPv6 es no contar. El limitador agrupa por /64 (`api/src/security/ip-tracker.ts`).
+- **El orden de las guardas importa.** Si el tope cuenta antes de revisar el origen, una página ajena puede gastar el cupo de quien la visita.
+- **Un estado al que nadie le hace caso.** Si el worker muere a mitad de una revisión y el archivo se pide borrar, cada parte esperaba a otra: el worker ignoraba lo que tenía borrado pedido y el barrido esperaba a que el worker terminara. Ahora el worker lo cierra sin abrirlo.

@@ -1,8 +1,17 @@
 // v0.8, parte del WORKER, contra el sistema vivo: la revisión PROFUNDA de archivos hostiles que pasan la API.
 // (La API solo mira firmas; aquí se prueba lo que ella no puede ver: bombas, rangos gigantes, XML malicioso.)
 // Ver docs/laboratorio/v0.8-subida.md. Cuenta de la semilla: usuario@example.com / TestOnly123!
+import { execFileSync } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Browser } from './helpers.js';
 import { makeZip, sheet, workbook } from './zip.js';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+/** Lo que la API no deja hacer (a propósito): tocar la base o la cola por dentro, para fabricar un worker muerto. */
+const inside = (service: 'db' | 'redis', script: string) =>
+  execFileSync('docker', ['compose', 'exec', '-T', service, 'sh', '-c', script], { cwd: REPO, encoding: 'utf8' }).trim();
+const sql = (q: string) => inside('db', `psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "${q}"`);
 
 const csv = (rows: number) => `fecha,total\n${Array.from({ length: rows }, (_, i) => `2026-01-01,${i}`).join('\n')}\n`;
 
@@ -66,5 +75,25 @@ describe('v0.8 · revisión profunda del worker (sistema vivo)', () => {
     // Sigue atendiendo: lo demuestra trabajar otra vez. (No se pregunta a /api/health: tiene tope por IP y `smoke.sh`
     // lo agota a propósito; en el CI corre justo antes y devolvía 429.)
     expect(await review(csv(10), 'despues.csv')).toMatchObject({ status: 'accepted' });
+  });
+
+  it('v1.1 · un archivo «a medias» (el worker murió) con borrado pedido se cierra, no se queda en checking para siempre', async () => {
+    const f = new FormData();
+    f.append('file', new File([new Uint8Array(Buffer.from(csv(5)))], 'atascado.csv'));
+    const up = await user.postForm('/api/uploads', f);
+    expect(up.status).toBe(202);
+    const id = up.body.id as string;
+    expect(id).toMatch(/^[0-9a-f-]{36}$/); // va dentro del SQL de abajo: solo un uuid
+    for (let i = 0; i < 60 && sql(`SELECT status FROM uploads WHERE id = '${id}'`) !== 'accepted'; i++) await new Promise((r) => setTimeout(r, 500));
+    // El estado que deja un worker que murió revisándolo, y luego el barrido o el usuario pidiendo borrarlo:
+    sql(`UPDATE uploads SET status = 'checking', checked_at = NULL, delete_requested_at = now() WHERE id = '${id}'`);
+    inside('redis', `redis-cli XADD atalaya:uploads '*' id ${id}`); // el mensaje que el worker relee al volver
+    let status = 'checking';
+    for (let i = 0; i < 60 && status === 'checking'; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      status = sql(`SELECT status FROM uploads WHERE id = '${id}'`);
+    }
+    // Cerrado (y entonces la poda lo quita) o ya quitado; nunca «checking».
+    expect(['rejected', '']).toContain(status);
   });
 });
